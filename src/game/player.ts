@@ -131,6 +131,7 @@ export class Player {
     this.lights += n; this.lightsTotal += n;
     const before = Math.floor((this.lightsTotal - n) / 100);
     if (Math.floor(this.lightsTotal / 100) > before) this.addLife();
+    else if (Math.floor(this.lightsTotal / 25) > Math.floor((this.lightsTotal - n) / 25)) { this.boostT = Math.max(this.boostT, 3.5); this.ev.sfx('star'); this.ev.msg('LIGHT SURGE! Speed boost', 1.6); } // every 25 lights
   }
   addLife() { this.lives++; this.ev.sfx('life'); this.ev.msg('1UP!', 1.5); }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.4 - Meaningful collectibles
+
+- Every 25 lights triggers a LIGHT SURGE (3.5 s speed boost).
+- Gifts restore a lost hat, or give +5 lights if you still have it.
+
 ## v2.3 - Cozy pass
 
 - Warm golden lighting, plum shadows, warm mist, lifted soft blacks, warm vignette and paper grain.
