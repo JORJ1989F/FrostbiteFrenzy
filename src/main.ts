@@ -18,14 +18,14 @@ import { Q, TIERS, setQuality, tierIndex } from './engine/quality';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; stopMotion: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; qHigh?: boolean; shake: boolean; stopMotion: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[]; scarf?: number }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
 import { IS_TOUCH, TouchControls } from './engine/touch';
 import { Guide } from './game/guide';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 2, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 3, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const SCARVES: { name: string; color: number; need: string | null; hint: string }[] = [
   { name: 'Candy red', color: 0xffffff, need: null, hint: '' },
@@ -45,7 +45,9 @@ function loadSave(): Save {
       const settings = { ...DEFAULT_SAVE.settings, ...(typeof s.settings === 'object' && s.settings ? s.settings : {}) };
       settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
       if (settings.style !== 'ps1') settings.style = 'hd';
-      if (typeof settings.quality !== 'number' || settings.quality < 0 || settings.quality > 5) settings.quality = 2;
+      if (typeof settings.quality !== 'number' || settings.quality < 0 || settings.quality > 5) settings.quality = 3;
+      if (!s.settings?.qHigh && !IS_TOUCH) { settings.quality = Math.max(settings.quality, 3); } // one-time bump to the new default (High)
+      settings.qHigh = true;
       return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings, scarf: typeof s.scarf === 'number' ? s.scarf : 0, tutorialDone: !!s.tutorialDone, seen: Array.isArray(s.seen) ? s.seen.filter((x: unknown) => typeof x === 'string') : [] };
     }
   } catch { /* ignore */ }

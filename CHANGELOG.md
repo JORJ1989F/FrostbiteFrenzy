@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.5 - Default graphics High
+
+- Default graphics raised to High (phones stay on Medium). Existing desktop saves below High are bumped to High once.
+
 ## v2.4 - Meaningful collectibles
 
 - Every 25 lights triggers a LIGHT SURGE (3.5 s speed boost).
