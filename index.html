@@ -43,7 +43,7 @@
   #touch .tzone{position:absolute;left:0;top:0;width:50%;height:100%;pointer-events:auto;touch-action:none}
   #touch .tbase{display:none;position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12)}
   #touch .tknob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.65);transform:translate(-50%,-50%)}
-  #touch .tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;text-shadow:1px 1px 0 #000;border:3px solid rgba(255,255,255,.7);background:rgba(20,40,110,.45);-webkit-backdrop-filter:blur(2px)}
+  #touch .tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;text-shadow:1px 1px 0 #000;border:3px solid rgba(255,255,255,.7);background:rgba(20,40,110,.45);}
   #touch .tbtn.on{background:rgba(255,210,63,.7);transform:scale(.94)}
   #touch .tjump{width:104px;height:104px;right:calc(22px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));font-size:19px;background:rgba(40,160,70,.5)}
   #touch .tspin{width:76px;height:76px;right:calc(138px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
@@ -53,10 +53,89 @@
   @media (orientation:portrait){body.touch #rotate{display:flex}}
   body.touch #hint{display:none}
   body.touch #overlay p[data-i]{padding:9px 28px;margin:4px 0;border:2px solid rgba(255,255,255,.25);border-radius:12px;min-width:200px;background:rgba(255,255,255,.07)}
+
+  /* ===== iOS-style UI, square corners everywhere ===== */
+  *,*::before,*::after{border-radius:0!important}
+  :root{--blue:#0a84ff;--green:#30d158;--red:#ff453a;--gold:#ffd60a;--label:#fff;--label2:rgba(235,235,245,.6);--fill:rgba(120,120,128,.24);--sep:rgba(84,84,88,.65);--mat:rgba(28,28,30,.78);--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,"Segoe UI",Roboto,sans-serif}
+  html,body,#overlay,#hud,#side,#msg,#boss,#hint,#fps,#card,#rotate,#touch{font-family:var(--ui)}
+  #overlay{background:rgba(0,0,0,.55);font-weight:600;gap:0}
+  #overlay .sheet{flex:0 0 auto;width:min(520px,calc(100vw - 24px));max-height:calc(100% - 16px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--mat);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.55);text-align:left;padding:0 16px 14px;box-sizing:border-box;scrollbar-width:none}
+  #overlay .sheet::-webkit-scrollbar{display:none}
+  #overlay .sheet.enter{animation:sheetIn .28s cubic-bezier(.2,.9,.3,1)}
+  @keyframes sheetIn{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){#overlay .sheet.enter{animation:none}}
+  #overlay .status{display:flex;align-items:center;justify-content:space-between;height:34px;font-size:15px;font-weight:700;color:#fff;margin:0 -2px}
+  #overlay .status .sig{margin-left:auto;margin-right:10px;display:flex;align-items:flex-end;gap:2px;height:11px}
+  #overlay .status .sig i{display:block;width:3px;background:#fff}
+  #overlay .status .sig i:nth-child(1){height:4px}#overlay .status .sig i:nth-child(2){height:6px}#overlay .status .sig i:nth-child(3){height:8px}#overlay .status .sig i:nth-child(4){height:11px}
+  #overlay .status .bat{width:24px;height:11px;border:1px solid rgba(255,255,255,.55);padding:1px;box-sizing:border-box;position:relative}
+  #overlay .status .bat i{display:block;height:100%;width:80%;background:#fff}
+  #overlay .nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:40px;border-bottom:1px solid var(--sep);margin:0 -16px 6px;padding:0 16px}
+  #overlay .navbtn{color:var(--blue);font-size:17px;cursor:pointer;padding:8px 0;min-width:60px}
+  #overlay .navbtn:active{opacity:.4}
+  #overlay .navtitle{font-size:17px;font-weight:700;opacity:0;transition:opacity .2s}
+  #overlay h1{font-size:34px!important;font-weight:800;letter-spacing:-.4px;margin:10px 0 6px;color:#fff;text-shadow:none}
+  #overlay .icon{width:76px;height:76px;margin:14px 0 0;background:linear-gradient(160deg,#5ac8fa,#0a84ff);display:flex;align-items:center;justify-content:center;font-size:48px;color:#fff;box-shadow:0 6px 18px rgba(10,132,255,.4)}
+  #overlay .cap{margin:0 0 8px;font-size:15px;color:var(--label2);font-weight:500;line-height:1.35}
+  #overlay .cap.tag{font-size:17px;color:#fff}
+  #overlay .group{background:rgba(44,44,46,.72);margin:10px 0 6px}
+  #overlay .group.info{margin:8px 0 12px}
+  #overlay .row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;font-size:17px;font-weight:500;color:var(--label);position:relative;cursor:pointer;border-bottom:1px solid var(--sep);box-sizing:border-box}
+  #overlay .row:last-child{border-bottom:0}
+  #overlay .group.info .row{cursor:default;min-height:36px;font-size:15px}
+  #overlay .row .nm{flex:1;min-width:0;display:flex;flex-direction:column}
+  #overlay .row .nm small{font-size:12px;color:var(--label2);font-weight:500;margin-top:1px}
+  #overlay .row .vl{color:var(--label2);font-size:16px;text-align:right;max-width:55%}
+  #overlay .row .chev{color:rgba(235,235,245,.3);font-size:26px;line-height:1;margin-left:-2px}
+  #overlay .row.sel{background:rgba(10,132,255,.38)}
+  #overlay .row:active{background:rgba(255,255,255,.14)}
+  #overlay .row.primary{background:var(--blue);justify-content:center;font-weight:700;border-bottom:0}
+  #overlay .row.primary .nm{flex:0 0 auto;align-items:center}
+  #overlay .row.primary.sel{background:#3b9dff;outline:2px solid #fff;outline-offset:-3px}
+  #overlay .row.danger .nm{color:var(--red)}
+  #overlay .row.back .nm{color:var(--blue)}
+  #overlay .sw{position:relative;width:51px;height:31px;background:#39393d;flex:0 0 auto;transition:background .2s}
+  #overlay .sw i{position:absolute;top:2px;left:2px;width:27px;height:27px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.35);transition:transform .2s}
+  #overlay .sw.on{background:var(--green)}#overlay .sw.on i{transform:translateX(20px)}
+  #overlay .sl{position:relative;width:110px;height:6px;background:#39393d;flex:0 0 auto}
+  #overlay .sl b{position:absolute;left:0;top:0;height:100%;background:var(--blue)}
+  #overlay .sl b::after{content:'';position:absolute;right:-6px;top:-7px;width:12px;height:20px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+  #overlay .foot{margin:10px 0 0;font-size:12px;color:var(--label2);text-align:center;font-weight:500}
+  #overlay kbd{display:inline-block;min-width:18px;padding:1px 5px;margin:0 2px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);font:600 11px var(--ui);color:#fff;text-align:center}
+  #overlay.hidden{display:none}
+  #overlay .sheet.hero .nav{display:none}
+  body.touch #overlay .row{min-height:48px}
+  @media (max-height:520px){
+    #overlay .sheet{padding:0 14px 10px;width:min(560px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+    #overlay .status{display:none}#overlay .nav{height:34px;margin-bottom:0}#overlay .navtitle{opacity:1}
+    #overlay h1{font-size:24px!important;margin:6px 0 2px}#overlay .icon{display:none}
+    #overlay .row,body.touch #overlay .row{min-height:40px;font-size:16px}#overlay .cap{font-size:13px;margin-bottom:4px}#overlay .foot{margin-top:6px}
+  }
+  /* HUD as translucent iOS chips */
+  #hud{font-size:15px;font-weight:700;gap:8px;text-shadow:none;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));flex-wrap:wrap;align-items:flex-start}
+  #hud span{background:rgba(28,28,30,.72);border:1px solid rgba(255,255,255,.14);padding:5px 10px;letter-spacing:.2px}
+  #hud span:empty{display:none}
+  #h-lights{color:var(--gold)}#h-lives{color:#ff6b6b}#h-stars{color:var(--gold)}#h-level{color:var(--label2)}
+  #side{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));background:rgba(28,28,30,.72);border:1px solid rgba(255,255,255,.14);padding:6px 10px;width:170px;text-shadow:none;font-size:13px;font-weight:700}
+  .bar{height:6px;background:rgba(120,120,128,.35);border:0;margin:5px 0}
+  #b-melt{background:#ff9f0a}#b-prog{background:var(--green)}.bar i{background:var(--blue)}
+  #msg{top:calc(58px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:min(560px,86vw);background:rgba(28,28,30,.78);border:1px solid rgba(255,255,255,.16);padding:10px 16px;font-size:16px;font-weight:600;text-shadow:none;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.4);border-left:4px solid var(--blue)}
+  #msg:empty{display:none}
+  #boss{top:calc(52px + env(safe-area-inset-top));font-size:14px;font-weight:800;text-shadow:none;letter-spacing:1.5px}
+  #card{font-weight:800;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+  #hint{font-size:12px;font-weight:600;opacity:1;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:94vw;bottom:calc(8px + env(safe-area-inset-bottom));background:rgba(28,28,30,.5);padding:4px 10px;border:1px solid rgba(255,255,255,.1);text-shadow:none;color:var(--label2)}
+  #hint:empty{display:none}
+  #fps{background:rgba(28,28,30,.6);padding:3px 7px;font-weight:700;left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}
+  /* touch buttons: flat frosted squares */
+  #touch .tbtn,#touch .tpause{background:rgba(28,28,30,.5);border:1px solid rgba(255,255,255,.35);font-weight:800;font-size:14px;letter-spacing:.5px;text-shadow:none}
+  #touch .tbtn.on{background:rgba(10,132,255,.75)}
+  #touch .tjump{background:rgba(48,209,88,.45)}
+  #touch .tbase{border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
+  #rotate{font-weight:700}
   @media (max-height:520px){
     #hud{font-size:14px;gap:12px;padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left))}
     #side{width:130px;font-size:11px;right:calc(10px + env(safe-area-inset-right));top:calc(30px + env(safe-area-inset-top))}
-    #boss{top:30px;font-size:13px}#card{font-size:30px}#msg{font-size:16px;bottom:30%;padding:0 20%}
+    #boss{top:30px;font-size:13px}#card{font-size:30px}#msg{font-size:15px}
     #overlay h1{font-size:32px!important;margin:0}#overlay p{font-size:15px;margin:1px}
     body.touch #overlay p[data-i]{padding:5px 22px;margin:2px 0}
   }

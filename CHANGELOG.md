@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.9 - iOS-style UI, square corners
+
+1. Every corner in the app is square (global rule), including buttons, chips, bars, switches and touch controls.
+2. Menus are iOS-style sheets: status bar with live clock, signal and battery, nav bar, large title.
+3. Back button in the nav bar (also tappable) on every submenu.
+4. Grouped list rows with hairline separators and 44px minimum tap height (48px on touch).
+5. iOS switches for on/off settings.
+6. Slider with a thumb and a percent readout for volume.
+7. Value rows with a chevron (graphics, visual style, difficulty).
+8. Small caption text under rows (graphics tier description).
+9. Blue highlight for the keyboard-selected row, scrolls into view.
+10. Primary blue button for Start and Resume.
+11. Red text for destructive actions (reset, quit).
+12. Info rows (name left, value right) for stats, credits and controls.
+13. Title screen app-icon tile.
+14. Sentence-case labels and titles instead of all caps.
+15. Frosted translucent sheet, dark material colours, soft shadow.
+16. Sheet slide-up entrance animation (off with reduced-motion).
+17. Sheet scrolls on small screens and keeps its scroll position when a setting changes.
+18. Keycap-style key hints in the footer; "Tap an option" on touch.
+19. System font stack (SF on Apple devices) for all UI.
+20. HUD chips with colour coding: gold lights and stars, red lives.
+21. Empty HUD chips and the empty side card hide themselves.
+22. Side card for time and bars, with thinner flat bars.
+23. Messages show as a notification banner with a blue accent.
+24. Hint bar is a compact chip that hides when empty.
+25. FPS counter chip.
+26. Touch buttons are flat frosted squares with a blue pressed state, stick base is square.
+27. Compact layout for landscape phones (smaller title, tighter rows, nav title shown).
+28. Safe-area padding for HUD, banner, hint and FPS chip.
+29. Controls screen mentions touch controls on touch devices.
+30. Scrollbars hidden inside sheets.
+
 ## v1.8 - More toy enemies
 
 - Five more original toy-style enemies: rocking horse (rocks as it patrols), toy dragon with stitched wings, patchwork sock monkey, wind-up toy train with a spinning key, and a plush reindeer with felt antlers and a bell collar.

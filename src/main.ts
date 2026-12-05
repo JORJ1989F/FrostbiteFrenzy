@@ -119,6 +119,7 @@ export class Game {
     });
     this.overlay.addEventListener('click', (e) => {
       this.audio.unlock();
+      if ((e.target as HTMLElement).closest('[data-back]')) { this.audio.sfx('menu'); this.menuBack?.(); return; }
       const el = (e.target as HTMLElement).closest('[data-i]') as HTMLElement | null;
       if (el) { this.menuIdx = +el.dataset.i!; this.audio.sfx('select'); this.menu[this.menuIdx]?.act?.(); }
       else if (this.state === 'title') this.menu[0]?.act?.();
@@ -200,11 +201,45 @@ export class Game {
   showMenu(title: string, lines: string[], items: MenuItem[], back: (() => void) | null = null) {
     this.menuTitle = title; this.menuLines = lines; this.menu = items; this.menuIdx = 0; this.menuBack = back;
     this.renderMenu();
+    this.overlay.querySelector('.sheet')?.classList.add('enter');
   }
   renderMenu() {
-    const big = this.state === 'title';
-    const items = this.menu.map((m, i) => `<p data-i="${i}" class="${i === this.menuIdx ? 'sel' : ''}">${i === this.menuIdx ? '▶ ' : '&nbsp;&nbsp;'}${m.label()}</p>`).join('');
-    this.overlay.innerHTML = `<h1 style="font-size:${big ? 56 : 36}px">${this.menuTitle}</h1>${this.menuLines.map((l) => `<p class="dim">${l}</p>`).join('')}<div style="margin-top:14px">${items}</div><p class="dim" style="font-size:13px;margin-top:18px">${IS_TOUCH ? 'Tap an option' : 'UP/DOWN select · ENTER confirm · ESC back · mouse works too'}</p>`;
+    const big = this.state === 'title' && this.menuTitle === 'FROSTBITE FRENZY';
+    const ACR = /\b(FPS|PS1|HD|UI|CPU|GPU|1UP)\b/;
+    const tc = (t: string) => t.toLowerCase().replace(/(^|[\s(\-/])([a-z0-9])/g, (_m, p, c) => p + c.toUpperCase()).replace(/\b(Fps|Ps1|Hd|Ui|1up)\b/g, (m) => m.toUpperCase());
+    void ACR;
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const rows = this.menu.map((m, i) => {
+      const label = m.label();
+      let cls = 'row', inner = '', mm: RegExpMatchArray | null;
+      if ((mm = label.match(/^(.*): (ON|OFF)$/))) {
+        inner = `<span class="nm">${esc(tc(mm[1]))}</span><span class="sw ${mm[2] === 'ON' ? 'on' : ''}"><i></i></span>`;
+      } else if ((mm = label.match(/^(.*): (\d+)%$/))) {
+        inner = `<span class="nm">${esc(tc(mm[1]))}</span><span class="sl"><b style="width:${mm[2]}%"></b></span><span class="vl">${mm[2]}%</span>`;
+      } else if ((mm = label.match(/^([^:]+): (.*)$/))) {
+        const parts = mm[2].split('  -  ');
+        inner = `<span class="nm">${esc(tc(mm[1]))}${parts[1] ? `<small>${esc(parts[1])}</small>` : ''}</span><span class="vl">${esc(parts[0])}</span><span class="chev">&#8250;</span>`;
+      } else if (/^BACK/.test(label)) { cls += ' back'; inner = `<span class="nm">&#8249; ${esc(tc(label))}</span>`;
+      } else {
+        if (/^(START|RESUME)$/.test(label)) cls += ' primary';
+        if (/RESET|ERASE|^YES|QUIT/.test(label)) cls += ' danger';
+        inner = `<span class="nm">${esc(tc(label))}</span>${/^(START|RESUME)$/.test(label) ? '' : '<span class="chev">&#8250;</span>'}`;
+      }
+      return `<div data-i="${i}" class="${cls}${i === this.menuIdx ? ' sel' : ''}">${inner}</div>`;
+    });
+    const info = this.menuLines.length >= 2 && this.menuLines.every((l) => /^[^:]{1,24}: /.test(l));
+    const lines = info
+      ? `<div class="group info">${this.menuLines.map((l) => { const k = l.indexOf(': '); return `<div class="row"><span class="nm">${esc(tc(l.slice(0, k)))}</span><span class="vl">${esc(l.slice(k + 2))}</span></div>`; }).join('')}</div>`
+      : this.menuLines.filter(Boolean).map((l, i) => `<p class="cap${i === 0 && big ? ' tag' : ''}">${esc(l)}</p>`).join('');
+    const d = new Date(), clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const hint = IS_TOUCH ? 'Tap an option' : '<kbd>&uarr;</kbd><kbd>&darr;</kbd> select &nbsp; <kbd>Enter</kbd> confirm &nbsp; <kbd>Esc</kbd> back &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd> adjust';
+    const first = rows.length > 1 && !this.menu[0] ? 0 : 0; void first;
+    const keepScroll = (this.overlay.querySelector('.sheet') as HTMLElement | null)?.scrollTop ?? 0;
+    this.overlay.innerHTML = `<div class="sheet${big ? ' hero' : ''}"><div class="status"><b>${clock}</b><span class="sig"><i></i><i></i><i></i><i></i></span><span class="bat"><i></i></span></div>`
+      + `<div class="nav">${this.menuBack ? '<span class="navbtn" data-back="1">&#8249; Back</span>' : '<span></span>'}<span class="navtitle">${esc(tc(this.menuTitle))}</span><span></span></div>`
+      + `${big ? '<div class="icon">&#9731;</div>' : ''}<h1>${esc(tc(this.menuTitle))}</h1>${lines}<div class="group">${rows.join('')}</div><p class="foot">${hint}</p></div>`;
+    const sh = this.overlay.querySelector('.sheet') as HTMLElement | null;
+    if (sh) { sh.scrollTop = keepScroll; (sh.querySelector('.sel') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }); }
     this.overlay.classList.remove('hidden');
   }
   closeOverlay() { this.menu = []; this.overlay.classList.add('hidden'); this.overlay.innerHTML = ''; }
@@ -403,6 +438,7 @@ export class Game {
     h.prog.style.width = `${Math.round(prog * 100)}%`;
     h.prog.parentElement!.style.visibility = playing && inLevel && w.goal ? 'visible' : 'hidden';
     this.touch?.show(playing && !this.menu.length);
+    { const sd = h.time.parentElement!; const vis = !!h.time.textContent || h.melt.parentElement!.style.visibility === 'visible' || h.prog.parentElement!.style.visibility === 'visible'; sd.style.display = vis ? '' : 'none'; }
     h.hint.textContent = playing && !IS_TOUCH ? 'SPACE jump (x2) · J spin · K roll · ROLL in air = ground pound · R retry · Esc pause' : '';
     const best = this.save.levels[this.levelId]?.best;
     if (playing && inLevel && best) h.time.textContent += `  (BEST ${fmtTime(best)})`;
