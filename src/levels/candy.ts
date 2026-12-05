@@ -15,8 +15,8 @@ export function buildCandy(w: World) {
   w.plat(0, 0, -22, 7, 30, 'snow');
   w.lightLine(0, 1, -10, 0, 1, -34, 12);
   w.crate(-2.5, 0, -14, 'orn'); w.crate(2.5, 0, -14, 'orn'); w.crate(0, 0, -23, 'orn');
-  w.enemy('ginger', 0, 0, -18, { axis: 'x', range: 2.6 });
-  w.enemy('plush', 0, 0, -29, { axis: 'x', range: 2.6 });
+  w.enemy('horse', 0, 0, -18, { axis: 'x', range: 2.6 });
+  w.enemy('monkey', 0, 0, -29, { axis: 'x', range: 2.6 });
   w.plat(-6, 0, -22, 2, 2, 'candy'); w.gift(-6, 0, -22);
   w.crate(0, 0, -35, 'check');
   // stepping stones
@@ -38,13 +38,13 @@ export function buildCandy(w: World) {
   // C: ice slide
   w.plat(0, 0, -119.5, 6, 32, 'ice'); w.cocoa(2.5, 0, -108);
   w.crate(-1.5, 0, -112, 'boom'); w.crate(1.5, 0, -125, 'boom');
-  w.enemy('ginger', 0, 0, -115, { axis: 'x', range: 2 }); w.enemy('plush', 0, 0, -130, { axis: 'x', range: 2 });
+  w.enemy('deer', 0, 0, -115, { axis: 'x', range: 2 }); w.enemy('plush', 0, 0, -130, { axis: 'x', range: 2 });
   w.hazard('fire', 0, 0, -120, 2, 1.4, 2);
   for (let i = 0; i < 10; i++) w.light(Math.sin(i) * 1.8, 1, -106 - i * 2.8);
   w.plat(6.5, 0, -118, 2.5, 2.5, 'mint'); w.gift(6.5, 0, -118);
   // D: candy bridge
   w.plat(0, 0, -145.5, 1.8, 20, 'candy', { h: 0.6 });
-  w.enemy('ginger', 0, 0, -145, { axis: 'z', range: 5 });
+  w.enemy('dragon', 0, 0, -145, { axis: 'z', range: 5 });
   w.lightLine(0, 1.2, -137, 0, 1.2, -154, 7);
   // E: crate alley
   w.plat(0, 0, -170, 8, 30, 'snow');

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8 - More toy enemies
+
+- Five more original toy-style enemies: rocking horse (rocks as it patrols), toy dragon with stitched wings, patchwork sock monkey, wind-up toy train with a spinning key, and a plush reindeer with felt antlers and a bell collar.
+- Placed through the candy and factory levels.
+
 ## v1.7 - Enemy overhaul
 
 - Enemies now snap to the surface they stand on, so none sink into or hover above floors and roofs.

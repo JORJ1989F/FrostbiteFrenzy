@@ -24,7 +24,7 @@ export function buildFactory(w: World) {
   w.hazard('fire', -3, 0, -41, 2, 1.4, 2);
   w.hazard('piston', 0, 5.0, -45, 6, 2.4, 3, { axis: 'y', amp: 2.3, speed: 2.2 });
   w.hazard('piston', 0, 5.0, -52, 6, 2.4, 3, { axis: 'y', amp: 2.3, speed: 2.2, phase: Math.PI });
-  w.enemy('wind', 2, 0, -56, { axis: 'x', range: 2.5, zrange: 1.5 });
+  w.enemy('train', 2, 0, -56, { axis: 'x', range: 2.5, zrange: 1.5 });
   w.crate(3, 0, -38, 'orn'); w.gift(3.4, 0, -55);
   w.lightLine(0, 1, -38, 0, 1, -58, 8);
   // turntable

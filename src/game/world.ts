@@ -7,7 +7,7 @@ import type { Player } from './player';
 import type { Boss } from './boss';
 import type { CrateState, Events, Kind, LevelMeta, Move, MoveSpec, Solid, V3, Zone } from './types';
 import { sprite } from './decor';
-import { plushCat, jackBox, snowBeast } from './enemies2';
+import { plushCat, jackBox, snowBeast, rockingHorse, toyDragon, sockMonkey, toyTrain, plushReindeer } from './enemies2';
 import { platformTrim, crateTrim, springTrim, goalTrim, boulderTrim, hazardTrim } from './objdetail';
 
 const TOP: Record<Kind, string> = { snow: 'snow', ice: 'ice', candy: 'candy', mint: 'mint', wood: 'wood', metal: 'metal', conv: 'conveyor', brick: 'brick', roof: 'snow', ginger: 'ginger' };
@@ -17,7 +17,7 @@ const LIGHT_COLORS = [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0];
 
 export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat' | 'cocoa'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number }
 export interface Enemy {
-  kind: 'ginger' | 'nut' | 'wind' | 'plush' | 'jack' | 'yeti'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
+  kind: 'ginger' | 'nut' | 'wind' | 'plush' | 'jack' | 'yeti' | 'horse' | 'dragon' | 'monkey' | 'train' | 'deer'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
   min: number; max: number; zmin: number; zmax: number; speed: number;
   state: 'patrol' | 'chase' | 'stunned' | 'dead'; t: number; r: number; h: number; face: number;
   dying?: number; shadow?: THREE.Mesh;
@@ -272,12 +272,13 @@ export class World {
       const collar = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 14), icing); collar.rotation.x = Math.PI / 2; collar.position.y = 1.22; g.add(collar);
       const zig = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), icing); zig.position.set(0, 1.05, 0.27); g.add(zig);
       speed = 2.2; r = 0.6; h = 1.9;
-    } else if (kind === 'plush' || kind === 'jack' || kind === 'yeti') {
-      const parts = kind === 'plush' ? plushCat() : kind === 'jack' ? jackBox() : snowBeast();
+    } else if (kind === 'plush' || kind === 'jack' || kind === 'yeti' || kind === 'horse' || kind === 'dragon' || kind === 'monkey' || kind === 'train' || kind === 'deer') {
+      const parts = { plush: plushCat, jack: jackBox, yeti: snowBeast, horse: rockingHorse, dragon: toyDragon, monkey: sockMonkey, train: toyTrain, deer: plushReindeer }[kind]();
+      if (kind === 'horse' && parts.body) parts.body.rotation.y = -Math.PI / 2;
       if (parts.body) g.add(parts.body);
       if (parts.legA) { parts.legA.name = 'legA'; g.add(parts.legA); }
       if (parts.legB) { parts.legB.name = 'legB'; g.add(parts.legB); }
-      if (kind === 'plush') { speed = 2.0; r = 0.7; h = 2.2; } else if (kind === 'jack') { speed = 1.8; r = 0.6; h = 3.7; } else { speed = 1.4; r = 1.1; h = 4.2; }
+      if (kind === 'plush') { speed = 2.0; r = 0.7; h = 2.2; } else if (kind === 'jack') { speed = 1.8; r = 0.6; h = 3.7; } else if (kind === 'yeti') { speed = 1.4; r = 1.1; h = 4.2; } else if (kind === 'horse') { speed = 1.6; r = 0.9; h = 2.9; } else if (kind === 'dragon') { speed = 1.9; r = 0.8; h = 2.6; } else if (kind === 'monkey') { speed = 2.4; r = 0.6; h = 2.3; } else if (kind === 'train') { speed = 3.0; r = 0.7; h = 2.0; } else { speed = 2.1; r = 0.75; h = 3.2; }
     } else if (kind === 'nut') {
       const coat = new THREE.Mesh(boxGeo(1.1, 1.5, 0.8), flat(0xc4202f)); coat.position.y = 1; g.add(coat);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), flat(0xf1c08a)); head.position.y = 2.05; g.add(head);
@@ -576,8 +577,9 @@ export class World {
         e.mesh.traverse((o) => { if (o.name === 'wheel') o.rotation.x += dt * (chase ? 14 : 6); });
         rig.scale.set(1, 1 + Math.sin(w * 2) * 0.02, 1);
       } else {
-        rig.position.y = e.kind === 'jack' ? Math.pow(as, 0.6) * 0.9 : as * (e.kind === 'nut' || e.kind === 'yeti' ? 0.07 : 0.12);       // step bounce
-        rig.rotation.z = sn * (e.kind === 'nut' ? 0.035 : 0.09);       // waddle
+        rig.position.y = e.kind === 'train' ? as * 0.1 : e.kind === 'jack' ? Math.pow(as, 0.6) * 0.9 : as * (e.kind === 'nut' || e.kind === 'yeti' ? 0.07 : 0.12);       // step bounce
+        rig.rotation.z = e.kind === 'horse' ? 0 : sn * (e.kind === 'nut' || e.kind === 'yeti' ? 0.035 : 0.09);       // waddle
+        if (e.kind === 'horse') rig.rotation.x = Math.sin(e.t * 4) * 0.22;
         rig.rotation.x = chase ? 0.18 : 0.04 + as * 0.03;              // lean into movement
         rig.scale.set(1 + (1 - as) * 0.03, 1 - (1 - as) * 0.04 + as * 0.02, 1 + (1 - as) * 0.03); // squash and stretch
         const a = e.mesh.getObjectByName('legA'), b = e.mesh.getObjectByName('legB');
@@ -592,7 +594,7 @@ export class World {
     e.state = 'dead'; e.dying = 0.25;
     if (e.shadow) this.scene.remove(e.shadow);
     this.registerHit(e.pos.clone().add(new THREE.Vector3(0, 1.5, 0)));
-    this.particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), e.kind === 'ginger' ? 0xb56a2c : e.kind === 'nut' ? 0xc4202f : e.kind === 'plush' ? 0xf08a24 : e.kind === 'jack' ? 0xff3b5c : e.kind === 'yeti' ? 0xe9f2fb : 0xffcc1a, 16, 5, 3);
+    this.particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), e.kind === 'ginger' ? 0xb56a2c : e.kind === 'nut' ? 0xc4202f : e.kind === 'plush' ? 0xf08a24 : e.kind === 'jack' ? 0xff3b5c : e.kind === 'yeti' ? 0xe9f2fb : e.kind === 'dragon' ? 0x2fb36a : e.kind === 'train' ? 0xd6203a : e.kind === 'horse' ? 0xb0773f : e.kind === 'monkey' ? 0xb8855a : e.kind === 'deer' ? 0x9a6a3c : 0xffcc1a, 16, 5, 3);
     this.ev.sfx('stomp');
   }
 
