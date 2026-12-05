@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+import { mat, flat, glow } from '../engine/materials';
+import type { Input } from '../engine/input';
+import type { World } from './world';
+import type { Solid, V3 } from './types';
+
+const RUN = 7.5;
+const GRAV = 34;
+
+export class Player {
+  pos = new THREE.Vector3();
+  vel = new THREE.Vector3();
+  ground: Solid | null = null;
+  hx = 0.4;
+  h = 1.7;
+  face = Math.PI;
+  coyote = 0; buf = 0; jumps = 0; jumping = false;
+  spinT = 0; spinCd = 0;
+  rolling = false; rollSize = 1;
+  hat = true; shield = false;
+  inv = 0; melt = 0;
+  dead = false; deadT = 0;
+  landed = 0; squash = 0;
+  lights = 0; lives = 3; lightsTotal = 0;
+  lastGroundY = 0;
+  spinHit = false;
+  group = new THREE.Group();
+  private body = new THREE.Group();
+  private ball: THREE.Mesh;
+  private hatMesh = new THREE.Group();
+  private armL: THREE.Mesh; private armR: THREE.Mesh;
+  private tails: THREE.Mesh[] = [];
+  private shieldMesh: THREE.Mesh;
+  private world!: World;
+
+  constructor(private ev: { sfx(n: string): void; shake(v: number): void; msg(t: string, s?: number): void }) {
+    const snow = mat('snow');
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), snow); b1.position.y = 0.55;
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), snow); b2.position.y = 1.2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 8, 6), snow); head.position.y = 1.7;
+    this.body.add(b1, b2, head);
+    for (const sx of [-0.12, 0.12]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.05), mat('coal')); e.position.set(sx, 1.78, 0.3); this.body.add(e); }
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.4, 5), flat(0xff7a1a)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.7, 0.45); this.body.add(nose);
+    for (let i = 0; i < 3; i++) { const bt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.05), mat('coal')); bt.position.set(0, 0.5 + i * 0.28, 0.5 - i * 0.07); this.body.add(bt); }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 5, 8), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
+    this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 4), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
+    this.armR = this.armL.clone(); this.armR.position.x = 0.6; this.armR.rotation.z = -0.9;
+    this.body.add(this.armL, this.armR);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.4, 8), flat(0x1b1b22)); top.position.y = 0.2;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8), flat(0x1b1b22));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.08, 8), flat(0xc4202f)); band.position.y = 0.08;
+    this.hatMesh.add(top, brim, band); this.hatMesh.position.y = 1.98; this.body.add(this.hatMesh);
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 9, 7), mat('snow')); this.ball.position.y = 0.7; this.ball.visible = false;
+    this.ball.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), mat('candy')));
+    this.group.add(this.body, this.ball);
+    this.shieldMesh = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.09, 4, 12), mat('candy')); this.shieldMesh.rotation.x = Math.PI / 2; this.shieldMesh.position.y = 0.9; this.shieldMesh.visible = false;
+    this.group.add(this.shieldMesh);
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.22 - i * 0.03, 0.12, 0.28), mat('candy')); this.tails.push(t); }
+  }
+
+  attach(world: World) {
+    this.world = world;
+    world.scene.add(this.group);
+    for (const t of this.tails) world.scene.add(t);
+  }
+
+  respawn(at: V3) {
+    this.pos.copy(at); this.vel.set(0, 0, 0);
+    this.dead = false; this.hat = true; this.melt = 0; this.inv = 1.2; this.rolling = false; this.spinT = 0; this.rollSize = 1;
+    this.shield = false; this.ground = null; this.group.visible = true; this.lastGroundY = at.y;
+    this.tails.forEach((t) => (t.position.copy(at)));
+    this.world?.clearHats();
+  }
+
+  get collectedBonus() { return this.lights; }
+  collectLights(n: number) {
+    this.lights += n; this.lightsTotal += n;
+    const before = Math.floor((this.lightsTotal - n) / 100);
+    if (Math.floor(this.lightsTotal / 100) > before) this.addLife();
+  }
+  addLife() { this.lives++; this.ev.sfx('life'); this.ev.msg('1UP!', 1.5); }
+
+  hurt(from: V3 | null): boolean {
+    if (this.dead || this.inv > 0) return false;
+    this.ev.shake(0.4); this.ev.sfx('hit');
+    if (this.shield) { this.shield = false; this.inv = 1.2; this.ev.msg('Shield broken!', 1); return true; }
+    if (this.hat) {
+      this.hat = false; this.inv = 1.6;
+      this.world.dropHat(this.pos);
+      const k = from ? new THREE.Vector3(this.pos.x - from.x, 0, this.pos.z - from.z) : new THREE.Vector3(0, 0, 1);
+      if (k.lengthSq() < 0.01) k.set(0, 0, 1);
+      k.normalize().multiplyScalar(8);
+      this.vel.set(k.x, 8, k.z); this.ground = null;
+      return true;
+    }
+    this.die('hit');
+    return true;
+  }
+  die(_why: string) {
+    if (this.dead) return;
+    this.dead = true; this.deadT = 1.1;
+    this.ev.sfx('die'); this.ev.shake(0.5);
+    this.world.particles.burst(this.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffffff, 28, 6, 5);
+    this.group.visible = false;
+    this.tails.forEach((t) => (t.visible = false));
+  }
+  heat(dt: number) {
+    this.melt = Math.min(1, this.melt + dt * 0.55);
+    if (this.melt >= 1) { this.melt = 0.5; this.hurt(null); }
+  }
+
+  update(dt: number, inp: Input) {
+    const w = this.world;
+    if (this.dead) { this.deadT -= dt; return; }
+    this.inv = Math.max(0, this.inv - dt);
+    this.spinCd = Math.max(0, this.spinCd - dt);
+    this.squash *= Math.max(0, 1 - dt * 9);
+    const zone = w.zoneAt(this.pos);
+    let ix = inp.x, iz = -inp.y;
+    if (zone.lockZ !== undefined) iz = 0;
+    const mag = Math.hypot(ix, iz);
+    if (mag > 1) { ix /= mag; iz /= mag; }
+
+    const onGround = !!this.ground;
+    if (onGround) { this.coyote = 0.1; this.jumps = 0; this.lastGroundY = this.pos.y; }
+    else { this.coyote -= dt; if (this.coyote <= 0 && this.jumps === 0) this.jumps = 1; }
+
+    // roll / spin
+    this.rolling = inp.held('roll') && !this.spinT;
+    if (!this.rolling) this.rollSize = Math.max(1, this.rollSize - dt * 0.25);
+    if (inp.pressed('spin') && this.spinCd <= 0 && !this.rolling) { this.spinT = 0.45; this.spinCd = 0.65; this.ev.sfx('spin'); }
+    if (this.spinT > 0) this.spinT -= dt;
+    this.hx = this.rolling ? 0.5 : 0.4;
+    this.h = this.rolling ? 1.2 : 1.7;
+
+    const k = this.ground?.kind;
+    const ice = k === 'ice';
+    let speed = RUN * (this.rolling ? 1.5 : 1) * (this.spinT > 0 ? 0.9 : 1);
+    speed *= 1 - this.melt * 0.15;
+    const tx = ix * speed, tz = iz * speed;
+    const accel = onGround ? (ice ? (mag > 0.1 ? 7 : 1.2) : (mag > 0.1 ? 75 : 60)) : 30;
+    const step = accel * dt;
+    this.vel.x += THREE.MathUtils.clamp(tx - this.vel.x, -step, step);
+    this.vel.z += THREE.MathUtils.clamp(tz - this.vel.z, -step, step);
+    if (this.rolling && k === 'snow') this.rollSize = Math.min(1.6, this.rollSize + dt * 0.3);
+
+    // jumping
+    this.buf = inp.pressed('jump') ? 0.12 : this.buf - dt;
+    if (this.buf > 0) {
+      if (this.coyote > 0) { this.vel.y = 11.8; this.buf = 0; this.coyote = 0; this.jumps = 1; this.jumping = true; this.ground = null; this.ev.sfx('jump'); this.squash = -0.3; this.world.particles.burst(this.pos, 0xffffff, 5, 2, 1); }
+      else if (this.jumps < 2) { this.vel.y = 10.4; this.buf = 0; this.jumps = 2; this.jumping = true; this.ev.sfx('double'); this.world.particles.burst(this.pos, 0xcfe8ff, 12, 3, 0.5); }
+    }
+    if (this.jumping && !inp.held('jump') && this.vel.y > 4) this.vel.y -= 70 * dt;
+    if (this.vel.y <= 0) this.jumping = false;
+    this.vel.y = Math.max(-32, this.vel.y - GRAV * dt);
+
+    // carried by ground
+    if (this.ground) {
+      this.pos.add(this.ground.d);
+      if (this.ground.conv) { this.pos.x += this.ground.conv[0] * dt; this.pos.z += this.ground.conv[1] * dt; }
+    }
+    const wasGround = !!this.ground;
+    this.landed = 0;
+    w.moveBody(this, this.vel.x * dt, this.vel.y * dt, this.vel.z * dt);
+    if (!wasGround && this.ground && this.landed > 0.2) { this.squash = this.landed * 0.4; this.world.particles.burst(this.pos, 0xffffff, 6, 2.5, 0.5); }
+
+    if (zone.lockZ !== undefined) this.pos.z += (zone.lockZ - this.pos.z) * Math.min(1, dt * 12);
+
+    // facing
+    if (mag > 0.15) {
+      const target = Math.atan2(ix, iz);
+      let d = target - this.face;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      this.face += d * Math.min(1, dt * 16);
+    }
+    // melt recovery
+    this.melt = Math.max(0, this.melt - dt * 0.2);
+  }
+
+  syncMesh(dt: number, t: number) {
+    if (this.dead) return;
+    const g = this.group;
+    g.position.copy(this.pos);
+    g.rotation.y = this.face + (this.spinT > 0 ? (0.45 - this.spinT) * Math.PI * 2 * 3 : 0);
+    const rolling = this.rolling;
+    this.body.visible = !rolling; this.ball.visible = rolling;
+    if (rolling) {
+      const s = this.rollSize; this.ball.scale.setScalar(s); this.ball.position.y = 0.7 * s - 0.1;
+      this.ball.rotation.x -= Math.hypot(this.vel.x, this.vel.z) * dt * 1.2;
+    }
+    const stretch = THREE.MathUtils.clamp(this.vel.y * 0.012, -0.12, 0.16);
+    const sq = this.squash;
+    const melt = 1 - this.melt * 0.35;
+    this.body.scale.set(1 - stretch * 0.5 + sq * 0.5, (1 + stretch - sq) * melt, 1 - stretch * 0.5 + sq * 0.5);
+    this.hatMesh.visible = this.hat;
+    const spinning = this.spinT > 0;
+    this.armL.rotation.z = spinning ? 1.5 : 0.9 + Math.sin(t * 8) * 0.1 * Math.hypot(this.vel.x, this.vel.z) / RUN;
+    this.armR.rotation.z = spinning ? -1.5 : -0.9 - Math.sin(t * 8) * 0.1 * Math.hypot(this.vel.x, this.vel.z) / RUN;
+    this.shieldMesh.visible = this.shield; this.shieldMesh.rotation.z = t * 4;
+    g.visible = this.inv > 0 ? Math.floor(t * 20) % 2 === 0 : true;
+    // scarf tail follows with lag
+    const back = new THREE.Vector3(-Math.sin(this.face), 0, -Math.cos(this.face));
+    let prev = new THREE.Vector3(this.pos.x, this.pos.y + 1.4 * melt, this.pos.z).addScaledVector(back, 0.3);
+    this.tails.forEach((tl, i) => {
+      tl.visible = !rolling && !this.dead;
+      const goal = prev.clone().addScaledVector(back, 0.3).add(new THREE.Vector3(0, Math.sin(t * 9 + i) * 0.06 - 0.02, 0));
+      tl.position.lerp(goal, Math.min(1, dt * (14 - i * 2)));
+      tl.lookAt(prev);
+      prev = tl.position;
+    });
+  }
+
+  tailsVisible() { this.tails.forEach((t) => (t.visible = true)); }
+  /** Hide when hub etc. */
+  setVisible(v: boolean) { this.group.visible = v; this.tails.forEach((t) => (t.visible = v)); }
+  glowFlash() { return glow; }
+}

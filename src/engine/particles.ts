@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+
+export class Particles {
+  private n = 700;
+  private pos = new Float32Array(this.n * 3);
+  private col = new Float32Array(this.n * 3);
+  private vel = new Float32Array(this.n * 3);
+  private life = new Float32Array(this.n);
+  private next = 0;
+  points: THREE.Points;
+  private snow: THREE.Points;
+  private snowBase: Float32Array;
+  private readonly S = 400;
+
+  constructor(scene: THREE.Scene) {
+    for (let i = 0; i < this.n; i++) this.pos[i * 3 + 1] = -9999;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true }));
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+
+    this.snowBase = new Float32Array(this.S * 3);
+    for (let i = 0; i < this.S; i++) {
+      this.snowBase[i * 3] = Math.random() * 60 - 30;
+      this.snowBase[i * 3 + 1] = Math.random() * 30;
+      this.snowBase[i * 3 + 2] = Math.random() * 60 - 30;
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.S * 3), 3));
+    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false }));
+    this.snow.frustumCulled = false;
+    scene.add(this.snow);
+  }
+
+  burst(p: THREE.Vector3, color: number, count = 10, speed = 5, up = 3) {
+    const c = new THREE.Color(color);
+    for (let k = 0; k < count; k++) {
+      const i = this.next; this.next = (this.next + 1) % this.n;
+      this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
+      const a = Math.random() * Math.PI * 2, s = Math.random() * speed;
+      this.vel[i * 3] = Math.cos(a) * s; this.vel[i * 3 + 1] = Math.random() * speed * 0.6 + up; this.vel[i * 3 + 2] = Math.sin(a) * s;
+      this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b;
+      this.life[i] = 0.5 + Math.random() * 0.6;
+    }
+  }
+
+  update(dt: number, cam: THREE.Vector3, t: number) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) { this.pos[i * 3 + 1] = -9999; continue; }
+      this.life[i] -= dt;
+      this.vel[i * 3 + 1] -= 14 * dt;
+      this.pos[i * 3] += this.vel[i * 3] * dt;
+      this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
+      this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
+    }
+    (this.points.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (this.points.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+
+    const sp = this.snow.geometry.attributes.position as THREE.BufferAttribute;
+    const wrap = (v: number, c: number, size: number) => c + ((((v - c + size / 2) % size) + size) % size) - size / 2;
+    for (let i = 0; i < this.S; i++) {
+      const bx = this.snowBase[i * 3] + Math.sin(t * 0.6 + i) * 0.8;
+      const by = this.snowBase[i * 3 + 1] - t * (1.6 + (i % 5) * 0.3);
+      const bz = this.snowBase[i * 3 + 2];
+      sp.setXYZ(i, wrap(bx, cam.x, 60), wrap(by, cam.y + 8, 30), wrap(bz, cam.z, 60));
+    }
+    sp.needsUpdate = true;
+  }
+}
