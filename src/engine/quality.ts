@@ -25,7 +25,7 @@ export const TIERS: Quality[] = [
   { name: 'SUPERCOMPUTER', ss: 1.75, msaa: 8, shadows: true, shadowSize: 8192, bloom: 0.7, detail: 2.6, aniso: 16, snow: 2.5, fog: 1.6, texRes: 512, blurry: '1.75x supersampling, 8x AA, 8K shadows, 512px textures, absurd scenery. Needs a beast of a GPU.' },
 ];
 
-export const DEFAULT_TIER = 4;
+export const DEFAULT_TIER = 2;
 export const Q: Quality = { ...TIERS[DEFAULT_TIER] };
 export let tierIndex = DEFAULT_TIER;
 export function setQuality(i: number) {
