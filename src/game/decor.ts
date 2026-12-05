@@ -6,19 +6,22 @@ const LIGHT_COLORS = [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0];
 
 export function tree(scene: THREE.Scene, x: number, y: number, z: number, s = 1) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), mat('wood'));
-  trunk.position.y = 0.5; g.add(trunk);
-  for (let i = 0; i < 3; i++) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.8 - i * 0.4, 1.9, 7), mat('pine'));
-    cone.position.y = 1.6 + i * 1.15; g.add(cone);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.2, 8), mat('wood'));
+  trunk.position.y = 0.6; g.add(trunk);
+  for (let i = 0; i < 4; i++) {
+    const r = 1.9 - i * 0.38, h = 1.7;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), mat('pine'));
+    cone.position.y = 1.5 + i * 1.0; g.add(cone);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.78, h * 0.55, 12), mat('snow'));
+    cap.position.y = 1.5 + i * 1.0 + h * 0.3; g.add(cap);
   }
-  for (let i = 0; i < 9; i++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), glow(LIGHT_COLORS[i % 5]));
-    const a = i * 2.4, h = 1.2 + (i % 3) * 1.1, r = 1.5 - (h - 1.2) * 0.3;
-    b.position.set(Math.cos(a) * r * 0.75, h, Math.sin(a) * r * 0.75); g.add(b);
+  for (let i = 0; i < 16; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), glow(LIGHT_COLORS[i % 5]));
+    const a = i * 2.4, hh = 1.2 + (i % 4) * 0.85, rr = 1.55 - (hh - 1.2) * 0.34;
+    b.position.set(Math.cos(a) * rr * 0.8, hh, Math.sin(a) * rr * 0.8); g.add(b);
   }
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), glow(0xffd23f));
-  star.position.y = 4.9; g.add(star);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), glow(0xffd23f));
+  star.position.y = 5.3; star.scale.y = 1.3; g.add(star);
   g.position.set(x, y, z); g.scale.setScalar(s);
   scene.add(g);
   return g;
@@ -82,17 +85,29 @@ export function lightString(scene: THREE.Scene, a: THREE.Vector3, b: THREE.Vecto
   }
 }
 
-/** Large mountain/backdrop silhouettes so the void does not look empty. */
+/** Layered snowy mountains and a dark pine-forest ring so the horizon has depth. */
 export function backdrop(scene: THREE.Scene, cx: number, cz: number, color: number, count = 14, spread = 90) {
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + 0.3;
-    const d = spread + (i % 3) * 18;
-    const h = 22 + ((i * 37) % 17);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(14 + (i % 4) * 4, h, 5), flat(color));
-    m.position.set(cx + Math.cos(a) * d, h / 2 - 14, cz + Math.sin(a) * d);
-    scene.add(m);
+  const rockMat = flat(color);
+  for (let layer = 0; layer < 2; layer++) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + 0.3 + layer * 0.22;
+      const d = spread + layer * 45 + (i % 3) * 14;
+      const h = 26 + layer * 16 + ((i * 37) % 19);
+      const rad = 16 + (i % 4) * 4 + layer * 6;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), layer ? flat(new THREE.Color(color).multiplyScalar(0.75).getHex()) : rockMat);
+      m.position.set(cx + Math.cos(a) * d, h / 2 - 14, cz + Math.sin(a) * d); scene.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.46, h * 0.4, 6), mat('snow'));
+      cap.position.set(m.position.x, m.position.y + h * 0.31, m.position.z); scene.add(cap);
+    }
+  }
+  const pine = flat(0x0f3a2c);
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2 + (i % 3) * 0.05, d = spread * 0.62 + (i % 5) * 6;
+    const t = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3), 10 + (i % 4) * 2, 7), pine);
+    t.position.set(cx + Math.cos(a) * d, -9, cz + Math.sin(a) * d); scene.add(t);
   }
 }
+
 
 import { patched } from '../engine/materials';
 import { cloneTex } from '../engine/textures';
@@ -100,7 +115,7 @@ import { cloneTex } from '../engine/textures';
 export function ground(scene: THREE.Scene, y: number, cx = 0, cz = 0, texName = 'snow') {
   const t = cloneTex(texName); t.repeat.set(150, 150);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), patched(new THREE.MeshLambertMaterial({ map: t })));
-  m.rotation.x = -Math.PI / 2; m.position.set(cx, y, cz); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.position.set(cx, y, cz); m.name = 'ground'; scene.add(m);
   return m;
 }
 

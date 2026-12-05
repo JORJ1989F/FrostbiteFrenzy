@@ -15,12 +15,12 @@ import type { Events } from './game/types';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
 const fmtTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -32,6 +32,7 @@ function loadSave(): Save {
       const s = JSON.parse(raw);
       const settings = { ...DEFAULT_SAVE.settings, ...(typeof s.settings === 'object' && s.settings ? s.settings : {}) };
       settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
+      if (settings.style !== 'ps1') settings.style = 'hd';
       return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings };
     }
   } catch { /* ignore */ }
@@ -114,6 +115,7 @@ export class Game {
 
   applySettings() {
     const s = this.save.settings;
+    this.rend.setStyle(s.style);
     this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
     this.hud.scan.style.display = s.scanlines ? 'block' : 'none';
     this.hud.fps.style.display = s.fps ? 'block' : 'none';
@@ -144,6 +146,7 @@ export class Game {
     this.player.heatMul = [0.6, 1, 1.5][w.difficulty];
     this.world = w;
     this.player.attach(w);
+    w.finalize();
     this.levelTime = 0; this.levelDeaths = 0;
     this.audio.setTempo(1);
     this.audio.ambience(id !== 'factory');
@@ -211,8 +214,9 @@ export class Game {
     this.showMenu('SETTINGS', ['PS1 effects are optional. Change them to taste.'], [
       { label: () => `MUSIC: ${s.music ? 'ON' : 'OFF'}`, act: () => { s.music = !s.music; set(); }, adj: () => { s.music = !s.music; set(); } },
       { label: () => `VOLUME: ${Math.round(s.volume * 100)}%`, adj: (d) => { s.volume = Math.max(0, Math.min(1, +(s.volume + d * 0.1).toFixed(2))); set(); }, act: () => { s.volume = s.volume >= 1 ? 0 : Math.min(1, s.volume + 0.2); set(); } },
-      { label: () => `VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },
-      { label: () => `DITHER + 15-BIT COLOR: ${s.dither ? 'ON' : 'OFF'}`, act: () => { s.dither = !s.dither; set(); }, adj: () => { s.dither = !s.dither; set(); } },
+      { label: () => `VISUAL STYLE: ${s.style === 'hd' ? 'HD' : 'RETRO PS1'}`, act: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); }, adj: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); } },
+      { label: () => `RETRO: VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },
+      { label: () => `RETRO: DITHER + 15-BIT COLOR: ${s.dither ? 'ON' : 'OFF'}`, act: () => { s.dither = !s.dither; set(); }, adj: () => { s.dither = !s.dither; set(); } },
       { label: () => `SCREEN SHAKE: ${s.shake ? 'ON' : 'OFF'}`, act: () => { s.shake = !s.shake; set(); }, adj: () => { s.shake = !s.shake; set(); } },
       { label: () => `REDUCE MOTION: ${s.reduceMotion ? 'ON' : 'OFF'}`, act: () => { s.reduceMotion = !s.reduceMotion; set(); }, adj: () => { s.reduceMotion = !s.reduceMotion; set(); } },
       { label: () => `SCANLINES: ${s.scanlines ? 'ON' : 'OFF'}`, act: () => { s.scanlines = !s.scanlines; set(); }, adj: () => { s.scanlines = !s.scanlines; set(); } },
@@ -347,6 +351,7 @@ export class Game {
     }
     this.camera.lookAt(fx + this.camLook.x, fy + this.camLook.y, p.pos.z + this.camLook.z);
     w.followCamera(this.camera.position);
+    w.updateShadow(p.pos);
   }
 
   updateHud() {
@@ -443,9 +448,10 @@ export class Game {
       this.camera.position.set(Math.sin(a) * 18, 7, 18 * Math.cos(a) - 4);
       this.camera.lookAt(0, 2, -8);
       this.world.followCamera(this.camera.position);
+      this.world.updateShadow(new THREE.Vector3(0, 0, -2));
     }
     this.updateHud();
-    this.rend.render(this.world.scene, this.camera);
+    this.rend.render(this.world.scene, this.camera, this.timeAll);
     requestAnimationFrame((t) => this.frame(t));
   }
 }

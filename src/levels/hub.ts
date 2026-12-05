@@ -15,6 +15,7 @@ export function buildHub(w: World, st: HubStatus) {
   // decor
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
+    if (Math.sin(a) > 0.35) continue;
     tree(w.scene, Math.cos(a) * 21, 0, Math.sin(a) * 21, 1.2);
   }
   house(w.scene, -16, 0, 12, 0.5); house(w.scene, 16, 0, 12, -0.5); house(w.scene, -19, 0, -3, 1.2); house(w.scene, 19, 0, -3, -1.2);
@@ -31,7 +32,7 @@ export function buildHub(w: World, st: HubStatus) {
   for (const [x, z, r] of [[-14, 15, 0.6], [14, 16, -0.6], [-18, 6, 1.2], [18, 6, -1.2], [-9, -17, 0.3], [9, -17, -0.3]] as const) snowman(w.scene, x, 0, z, 1 + (Math.abs(x) % 3) * 0.12, r);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 0.8, 8), mat('candy')); base.position.set(0, 0.4, 5); w.scene.add(base);
   const orn = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), glow(0xffd23f)); orn.position.set(0, 2.4, 5); w.scene.add(orn); w.spinner(orn, 'y', 1.6);
-  tree(w.scene, 0, 0, -36, 3.4);
+  tree(w.scene, -30, 0, -26, 3.2); tree(w.scene, 30, 0, -26, 3.2);
   // tutorial signs
   const s1 = sprite('SPACE: JUMP (x2 = DOUBLE JUMP)', '#ffffff', 7); s1.position.set(-6.5, 3.4, 9); w.scene.add(s1);
   const s2 = sprite('J: SPIN  K: ROLL  AIR ROLL: POUND', '#ffffff', 7); s2.position.set(6.5, 3.4, 9); w.scene.add(s2);
@@ -49,8 +50,16 @@ export function buildHub(w: World, st: HubStatus) {
     const y = d.y ?? 0;
     const g = new THREE.Group();
     const col = locked ? 0x6a7a9a : d.id === 'boss' ? 0xff4060 : 0x9fffd0;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.25, 5, 12), glow(col)); ring.name = 'ring'; ring.position.y = 2; g.add(ring);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: locked ? 0.25 : 0.5, side: THREE.DoubleSide, depthWrite: false })); disc.position.y = 2; g.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.25, 12, 36), glow(col)); ring.name = 'ring'; ring.position.y = 2; g.add(ring);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+    const sg = sc.getContext('2d')!; const cc = '#' + new THREE.Color(col).getHexString();
+    const gr = sg.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, cc); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 128, 128);
+    sg.strokeStyle = 'rgba(255,255,255,0.8)'; sg.lineWidth = 5;
+    for (let k = 0; k < 4; k++) { sg.beginPath(); for (let a = 0; a < 5.2; a += 0.15) { const r = 6 + a * 11; const ang = a + k * Math.PI / 2; sg.lineTo(64 + Math.cos(ang) * r, 64 + Math.sin(ang) * r); } sg.stroke(); }
+    const swirl = new THREE.CanvasTexture(sc); swirl.colorSpace = THREE.SRGBColorSpace;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 28), new THREE.MeshBasicMaterial({ map: swirl, transparent: true, opacity: locked ? 0.35 : 0.9, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); disc.name = 'disc'; disc.position.y = 2; g.add(disc);
+    w.emitter(d.x, y + 2, d.z, col, locked ? 1 : 7);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.4, 8), mat('candy')); base.position.y = 0.2; g.add(base);
     const s = st[d.id];
     const text = locked ? `${d.name} (LOCKED)` : d.name;

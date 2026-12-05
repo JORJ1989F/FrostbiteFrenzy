@@ -119,3 +119,17 @@
 98. Crumbling platforms in Candy stepping stones, Chimney tops and Factory
 99. Extra fire pit in the Factory side-scroller
 100. More light trails in Chimney Chase
+
+
+## v1.2 - graphics overhaul
+
+- HD renderer: up to 720p internal resolution with 4x MSAA, half-float HDR target
+- Real-time dynamic shadows that follow the player (soft PCF)
+- Bloom on lights, portals and glowing objects, plus ACES tone mapping, color grading, vignette and film grain
+- Smooth shading, higher-poly characters and props, glossy ice/candy/metal materials
+- 128px textures with fine grain, mipmaps and anisotropic filtering
+- Crisp outlined text labels in the world
+- New sky: moon with halo, layered snowy mountains and a pine-forest horizon
+- Snowier trees with caps, snow lips on platforms, soft round particles
+- Animated swirling portals with sparkles, redesigned snowman hero (face, cheeks, holly hat)
+- Settings: VISUAL STYLE switch between HD and the old RETRO PS1 look

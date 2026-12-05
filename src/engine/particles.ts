@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 
+function dotTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d')!; const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export class Particles {
   private n = 700;
   private pos = new Float32Array(this.n * 3);
@@ -19,7 +26,7 @@ export class Particles {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true }));
+    this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.42, sizeAttenuation: true, vertexColors: true, map: dotTexture(), transparent: true, depthWrite: false, alphaTest: 0.02 }));
     this.points.frustumCulled = false;
     scene.add(this.points);
 
@@ -31,7 +38,7 @@ export class Particles {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.S * 3), 3));
-    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false }));
+    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, sizeAttenuation: true, map: dotTexture(), transparent: true, depthWrite: false, opacity: 0.9 }));
     this.snow.frustumCulled = false;
     scene.add(this.snow);
   }

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { tex } from './textures';
+import { tex, setTexQuality } from './textures';
 
 /** Shared uniforms for the PS1-style vertex snapping. */
 export const gfx = {
   uRes: { value: new THREE.Vector2(320, 240) },
-  uWobble: { value: 1 },
+  uWobble: { value: 0 },
+  hd: true,
 };
+const SHINY = new Set(['ice', 'candy', 'mint', 'metal', 'shard', 'baron', 'toy', 'gift', 'ginger']);
 
 function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh) => {
@@ -31,7 +33,9 @@ export function mat(texName: string, color = 0xffffff): THREE.MeshLambertMateria
   const key = `L:${texName}:${color}`;
   let m = cache.get(key) as THREE.MeshLambertMaterial | undefined;
   if (!m) {
-    m = patch(new THREE.MeshLambertMaterial({ map: tex(texName), color, flatShading: true }));
+    m = patch(SHINY.has(texName)
+      ? (new THREE.MeshPhongMaterial({ map: tex(texName), color, flatShading: !gfx.hd, shininess: 60, specular: 0x6a7a99 }) as unknown as THREE.MeshLambertMaterial)
+      : new THREE.MeshLambertMaterial({ map: tex(texName), color, flatShading: !gfx.hd }));
     cache.set(key, m);
   }
   return m;
@@ -39,13 +43,13 @@ export function mat(texName: string, color = 0xffffff): THREE.MeshLambertMateria
 export function flat(color: number): THREE.MeshLambertMaterial {
   const key = `F:${color}`;
   let m = cache.get(key) as THREE.MeshLambertMaterial | undefined;
-  if (!m) { m = patch(new THREE.MeshLambertMaterial({ color, flatShading: true })); cache.set(key, m); }
+  if (!m) { m = patch(new THREE.MeshLambertMaterial({ color, flatShading: !gfx.hd })); cache.set(key, m); }
   return m;
 }
 export function glow(color: number): THREE.MeshBasicMaterial {
   const key = `B:${color}`;
   let m = cache.get(key) as THREE.MeshBasicMaterial | undefined;
-  if (!m) { m = patch(new THREE.MeshBasicMaterial({ color })); cache.set(key, m); }
+  if (!m) { m = patch(new THREE.MeshBasicMaterial({ color })); m.color.multiplyScalar(2.6); cache.set(key, m); } // HDR-bright so it blooms
   return m;
 }
 export function patched<T extends THREE.Material>(m: T): T { return patch(m); }
@@ -61,4 +65,14 @@ export function boxGeo(w: number, h: number, d: number): THREE.BoxGeometry {
       uv.setXY(i, (uv.getX(i) * sc[f][0]) / 3, (uv.getY(i) * sc[f][1]) / 3);
     }
   return g;
+}
+
+/** Switch between smooth HD shading and faceted retro shading. */
+export function setStyle(hd: boolean) {
+  gfx.hd = hd;
+  for (const m of cache.values()) {
+    const l = m as THREE.MeshLambertMaterial;
+    if ('flatShading' in l) { l.flatShading = !hd; l.needsUpdate = true; }
+  }
+  setTexQuality(hd);
 }

@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 
 const cache = new Map<string, THREE.CanvasTexture>();
+let HD = true;
+function applyFilter(t: THREE.Texture) {
+  t.magFilter = HD ? THREE.LinearFilter : THREE.NearestFilter;
+  t.minFilter = HD ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+  t.generateMipmaps = HD;
+  t.anisotropy = HD ? 8 : 1;
+  t.needsUpdate = true;
+}
+export function setTexQuality(hd: boolean) { HD = hd; for (const t of cache.values()) applyFilter(t); }
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -96,36 +105,43 @@ export function tex(name: string): THREE.CanvasTexture {
   if (t) return t;
   const draw = DRAW[name] ?? DRAW.snow;
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
+  c.width = c.height = 128;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingEnabled = false;
-  draw(g, rng(hash(name)));
+  g.scale(2, 2);
+  const r = rng(hash(name));
+  draw(g, r);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  // fine grain so surfaces read as material instead of flat color
+  const img = g.getImageData(0, 0, 128, 128), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(img, 0, 0);
   t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  applyFilter(t);
   cache.set(name, t);
   return t;
 }
 export function cloneTex(name: string): THREE.CanvasTexture {
   const t = tex(name).clone();
-  t.needsUpdate = true;
+  applyFilter(t);
   return t as THREE.CanvasTexture;
 }
 
-export function labelTexture(text: string, color = '#ffffff', w = 256, h = 64): THREE.CanvasTexture {
+export function labelTexture(text: string, color = '#ffffff', w = 512, h = 128): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  g.imageSmoothingEnabled = false;
-  const fs = Math.max(10, Math.min(22, Math.floor((w * 0.96) / (Math.max(1, text.length) * 0.62))));
-  g.font = `bold ${fs}px monospace`;
-  g.textAlign = 'center';
-  g.fillStyle = '#000'; g.fillText(text, w / 2 + 2, h / 2 + 10);
-  g.fillStyle = color; g.fillText(text, w / 2, h / 2 + 8);
+  const fs = Math.max(14, Math.min(46, Math.floor((w * 0.94) / (Math.max(1, text.length) * 0.6))));
+  g.font = `bold ${fs}px "Trebuchet MS", "Segoe UI", sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(8,10,40,0.95)'; g.lineWidth = Math.max(5, fs * 0.26);
+  g.strokeText(text, w / 2, h / 2);
+  g.fillStyle = color; g.fillText(text, w / 2, h / 2);
   const t = new THREE.CanvasTexture(c);
-  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

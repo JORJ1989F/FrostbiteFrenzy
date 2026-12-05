@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, flat, glow } from '../engine/materials';
+import { mat, flat, glow, gfx } from '../engine/materials';
 import type { Input } from '../engine/input';
 import type { World } from './world';
 import type { Solid, V3 } from './types';
@@ -37,22 +37,28 @@ export class Player {
 
   constructor(private ev: { sfx(n: string, a?: number): void; shake(v: number): void; msg(t: string, s?: number): void; flash(c: string): void }) {
     const snow = mat('snow');
-    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), snow); b1.position.y = 0.55;
-    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), snow); b2.position.y = 1.2;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 8, 6), snow); head.position.y = 1.7;
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 22, 16), snow); b1.position.y = 0.55;
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), snow); b2.position.y = 1.2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 14), snow); head.position.y = 1.7;
     this.body.add(b1, b2, head);
-    for (const sx of [-0.12, 0.12]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.05), mat('coal')); e.position.set(sx, 1.78, 0.3); this.body.add(e); }
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.4, 5), flat(0xff7a1a)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.7, 0.45); this.body.add(nose);
-    for (let i = 0; i < 3; i++) { const bt = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.05), mat('coal')); bt.position.set(0, 0.5 + i * 0.28, 0.5 - i * 0.07); this.body.add(bt); }
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 5, 8), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
-    this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 4), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
+    for (const sx of [-0.12, 0.12]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mat('coal')); e.position.set(sx, 1.78, 0.29); this.body.add(e);
+      const gl = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 5), glow(0xffffff)); gl.position.set(sx + 0.015, 1.8, 0.335); this.body.add(gl);
+      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), flat(0xffa0a8)); ch.scale.z = 0.35; ch.position.set(sx * 1.7, 1.66, 0.27); this.body.add(ch);
+    }
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.46, 12), flat(0xff7a1a)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.7, 0.45); this.body.add(nose);
+    for (let i = 0; i < 3; i++) { const bt = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat('coal')); bt.position.set(0, 0.5 + i * 0.28, 0.5 - i * 0.07); this.body.add(bt); }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
+    this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.95, 7), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
     this.armR = this.armL.clone(); this.armR.position.x = 0.6; this.armR.rotation.z = -0.9;
     this.body.add(this.armL, this.armR);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.4, 8), flat(0x1b1b22)); top.position.y = 0.2;
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8), flat(0x1b1b22));
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.08, 8), flat(0xc4202f)); band.position.y = 0.08;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.4, 18), flat(0x1b1b22)); top.position.y = 0.2;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 20), flat(0x1b1b22));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.08, 18), flat(0xc4202f)); band.position.y = 0.08;
+    for (let i = 0; i < 3; i++) { const berry = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), glow(0xff2a2a)); berry.position.set(0.2 + i * 0.03, 0.12 + (i % 2) * 0.05, 0.12 - i * 0.1); this.hatMesh.add(berry); }
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), flat(0x1fae5a)); leaf.position.set(0.22, 0.1, 0.0); leaf.rotation.z = -1.2; this.hatMesh.add(leaf);
     this.hatMesh.add(top, brim, band); this.hatMesh.position.y = 1.98; this.body.add(this.hatMesh);
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 9, 7), mat('snow')); this.ball.position.y = 0.7; this.ball.visible = false;
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 20, 14), mat('snow')); this.ball.position.y = 0.7; this.ball.visible = false;
     this.ball.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), mat('candy')));
     this.group.add(this.body, this.ball);
     this.shieldMesh = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.09, 4, 12), mat('candy')); this.shieldMesh.rotation.x = Math.PI / 2; this.shieldMesh.position.y = 0.9; this.shieldMesh.visible = false;
@@ -65,6 +71,8 @@ export class Player {
     world.scene.add(this.group);
     for (const t of this.tails) world.scene.add(t);
     this.shadow = world.makeShadow(0.7);
+    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    for (const t of this.tails) t.castShadow = true;
   }
 
   respawn(at: V3) {
@@ -209,7 +217,7 @@ export class Player {
     if (this.shadow) {
       const gh = this.world.groundHeightAt(this.pos.x, this.pos.z, this.pos.y + 0.6);
       const hgt = Math.max(0, this.pos.y - gh);
-      this.shadow.visible = gh > -9000;
+      this.shadow.visible = gh > -9000 && !gfx.hd;
       this.shadow.position.set(this.pos.x, gh + 0.05, this.pos.z);
       this.shadow.scale.setScalar(Math.max(0.35, 1 - hgt * 0.07));
     }

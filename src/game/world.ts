@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, flat, glow, boxGeo, patched } from '../engine/materials';
+import { mat, flat, glow, boxGeo, patched, gfx } from '../engine/materials';
 import { cloneTex } from '../engine/textures';
 import { Particles } from '../engine/particles';
 import type { Player } from './player';
@@ -39,6 +39,7 @@ export class World {
   player!: Player;
   particles: Particles;
   sky: THREE.Mesh | null = null;
+  sun!: THREE.DirectionalLight;
   aurora: THREE.Mesh[] = [];
   // stats
   totalLights = 0; totalCrates = 0; totalGifts = 0;
@@ -57,10 +58,15 @@ export class World {
 
   constructor(public ev: Events) {
     this.particles = new Particles(this.scene);
-    this.scene.add(new THREE.AmbientLight(0xbfd4ff, 1.5));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(-0.5, 1, 0.6);
-    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight(0xdbe8ff, 0x6a78a8, 1.35));
+    const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 150;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+    this.sun = sun;
+    this.scene.add(sun, sun.target);
+    const rim = new THREE.DirectionalLight(0x6a9aff, 0.9); rim.position.set(0.6, 0.5, -1); this.scene.add(rim);
   }
 
   // ---------- setup helpers ----------
@@ -84,6 +90,13 @@ export class World {
     this.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
     this.sky.renderOrder = -10;
     this.scene.add(this.sky);
+    // moon with soft halo
+    const mc = document.createElement('canvas'); mc.width = mc.height = 128;
+    const mg = mc.getContext('2d')!; const halo = mg.createRadialGradient(64, 64, 6, 64, 64, 64);
+    halo.addColorStop(0, 'rgba(255,250,225,1)'); halo.addColorStop(0.18, 'rgba(255,248,215,0.95)'); halo.addColorStop(0.22, 'rgba(255,248,215,0.35)'); halo.addColorStop(1, 'rgba(255,248,215,0)');
+    mg.fillStyle = halo; mg.fillRect(0, 0, 128, 128);
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(mc), fog: false, transparent: true, depthWrite: false }));
+    moon.scale.set(70, 70, 1); moon.position.set(-90, 120, -170); this.sky.add(moon);
     // stars
     const sp: number[] = [];
     for (let i = 0; i < 160; i++) {
@@ -138,6 +151,10 @@ export class World {
     const s: Solid = {
       kind, c, s: new THREE.Vector3(w, h, d), min: new THREE.Vector3(), max: new THREE.Vector3(), base: c.clone(), d: new THREE.Vector3(), mesh, conv: o.conv, scroll,
     };
+    if ((kind === 'snow' || kind === 'roof') && !o.move && !o.crumble) {
+      const lip = new THREE.Mesh(boxGeo(w + 0.5, 0.3, d + 0.5), mat('snow'));
+      lip.position.set(x, topY - 0.12, z); this.scene.add(lip);
+    }
     if (o.crumble) s.crumble = { phase: 'idle', t: 0 };
     if (o.move) s.move = { axis: o.move.axis === 'x' ? 0 : o.move.axis === 'y' ? 1 : 2, amp: o.move.amp ?? 3, speed: o.move.speed ?? 1, phase: o.move.phase ?? 0 };
     this.updateBounds(s);
@@ -348,7 +365,7 @@ export class World {
     this.updateEnemies(dt);
     this.updateExtras(dt);
     if (this.goal) { const sp = this.goal.mesh.getObjectByName('spin'); if (sp) sp.rotation.y = t * 2; }
-    for (const p of this.portals) { p.mesh.rotation.y = Math.sin(t * 0.8) * 0.15; const r = p.mesh.getObjectByName('ring'); if (r) r.rotation.z = t * (p.locked ? 0.3 : 1.5); }
+    for (const p of this.portals) { p.mesh.rotation.y = Math.sin(t * 0.8) * 0.15; const r = p.mesh.getObjectByName('ring'); if (r) r.rotation.z = t * (p.locked ? 0.3 : 1.5); const dsc = p.mesh.getObjectByName('disc'); if (dsc) dsc.rotation.z = -t * (p.locked ? 0.2 : 1.1); }
     if (this.boulder) this.updateBoulder(dt);
     if (this.boss) this.boss.update(dt, this);
     for (let i = 0; i < this.aurora.length; i++) {
@@ -356,6 +373,24 @@ export class World {
     }
   }
 
+  /** Mark everything for the shadow pass and keep the shadow window around the player. */
+  finalize() {
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || o === this.sky || o.name === 'blob') return;
+      const mt = m.material as THREE.Material | THREE.Material[];
+      const first = Array.isArray(mt) ? mt[0] : mt;
+      if (first instanceof THREE.MeshBasicMaterial) return;
+      if (o.name === 'ground') { m.receiveShadow = true; return; }
+      m.castShadow = true; m.receiveShadow = true;
+    });
+  }
+  updateShadow(p: V3) {
+    const t = this.sun.target.position;
+    t.set(Math.round(p.x), Math.round(p.y), Math.round(p.z));
+    this.sun.position.set(t.x - 22, t.y + 44, t.z + 26);
+    this.sun.target.updateMatrixWorld();
+  }
   followCamera(p: V3) {
     if (this.sky) this.sky.position.copy(p);
     const st = this.scene.getObjectByName('stars'); if (st) st.position.copy(p);
@@ -422,7 +457,7 @@ export class World {
         continue;
       }
       if (e.state === 'dead') continue;
-      if (e.shadow) { const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.6); e.shadow.position.set(e.pos.x, gh + 0.04, e.pos.z); }
+      if (e.shadow) { e.shadow.visible = !gfx.hd; const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.6); e.shadow.position.set(e.pos.x, gh + 0.04, e.pos.z); }
       e.t += dt;
       if (e.state === 'stunned') {
         if (e.t > 1.6) { e.state = 'patrol'; e.t = 0; }
@@ -567,8 +602,8 @@ export class World {
 
   // ---------- v2 helpers ----------
   makeShadow(r: number) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), new THREE.MeshBasicMaterial({ color: 0x000010, transparent: true, opacity: 0.38, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 14), new THREE.MeshBasicMaterial({ color: 0x000010, transparent: true, opacity: 0.38, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.visible = !gfx.hd; m.name = 'blob';
     this.scene.add(m);
     return m;
   }

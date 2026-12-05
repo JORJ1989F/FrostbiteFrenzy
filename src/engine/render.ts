@@ -1,36 +1,42 @@
 import * as THREE from 'three';
-import { gfx } from './materials';
+import { gfx, setStyle as setMaterialStyle } from './materials';
 
-const BASE_H = 240;
+export type Style = 'hd' | 'ps1';
 
 export class Renderer {
   renderer: THREE.WebGLRenderer;
-  rt: THREE.WebGLRenderTarget;
+  rt!: THREE.WebGLRenderTarget;
   quad: THREE.Mesh;
   quadScene = new THREE.Scene();
   quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   uniforms = {
     tDiffuse: { value: null as THREE.Texture | null },
     uRes: gfx.uRes,
-    uDither: { value: 1 },
+    uDither: { value: 0 },
     uLevels: { value: 32 },
+    uHD: { value: 1 },
+    uBloom: { value: 0.55 },
+    uTime: { value: 0 },
   };
-  width = 320;
-  height = BASE_H;
-  aspect = 4 / 3;
+  style: Style = 'hd';
+  width = 960;
+  height = 540;
+  aspect = 16 / 9;
+  private floatOk: boolean;
 
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
-    this.rt = new THREE.WebGLRenderTarget(320, BASE_H, {
-      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true,
-    });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.floatOk = this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float');
     const m = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uDither; uniform float uLevels;
+        uniform float uHD; uniform float uBloom; uniform float uTime;
         varying vec2 vUv;
         float bayer(vec2 p){
           int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0));
@@ -38,11 +44,34 @@ export class Renderer {
           float m[16] = float[16](0.,8.,2.,10., 12.,4.,14.,6., 3.,11.,1.,9., 15.,7.,13.,5.);
           return m[i] / 16.0 - 0.5;
         }
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){
           vec3 c = texture2D(tDiffuse, vUv).rgb;
-          c = pow(clamp(c, 0.0, 1.0), vec3(1.0/2.2));
-          float d = bayer(vUv * uRes) * uDither / uLevels;
-          c = floor((c + d) * uLevels + 0.5) / uLevels;
+          if (uHD > 0.5) {
+            vec3 b = textureLod(tDiffuse, vUv, 2.0).rgb * 0.5
+                   + textureLod(tDiffuse, vUv, 3.0).rgb * 0.8
+                   + textureLod(tDiffuse, vUv, 4.0).rgb * 1.0
+                   + textureLod(tDiffuse, vUv, 5.0).rgb * 0.8
+                   + textureLod(tDiffuse, vUv, 6.0).rgb * 0.5;
+            b /= 3.6;
+            float l = dot(b, vec3(0.299, 0.587, 0.114));
+            b *= smoothstep(0.55, 1.6, l);
+            c += b * uBloom * 2.0;
+            c = aces(c * 0.8);
+            float g = dot(c, vec3(0.299, 0.587, 0.114));
+            c = mix(vec3(g), c, 1.14);                       // saturation
+            c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);       // contrast
+            c *= vec3(1.02, 1.0, 0.97) * mix(vec3(0.95, 1.0, 1.08), vec3(1.0), smoothstep(0.0, 0.5, g)); // warm highlights, cool shadows
+            c = pow(c, vec3(1.0 / 2.2));
+            vec2 q = vUv - 0.5;
+            c *= 1.0 - dot(q, q) * 0.85;                      // vignette
+            c += (hash(vUv * uRes + fract(uTime)) - 0.5) / 160.0; // film grain / anti banding
+          } else {
+            c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+            float d = bayer(vUv * uRes) * uDither / uLevels;
+            c = floor((c + d) * uLevels + 0.5) / uLevels;
+          }
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -52,27 +81,44 @@ export class Renderer {
     addEventListener('resize', () => this.resize());
   }
 
+  setStyle(s: Style) {
+    this.style = s;
+    setMaterialStyle(s === 'hd');
+    this.uniforms.uHD.value = s === 'hd' ? 1 : 0;
+    this.resize();
+  }
+
   resize() {
-    const aspect = Math.max(1.2, Math.min(2.2, innerWidth / Math.max(1, innerHeight)));
+    const hd = this.style === 'hd';
+    const aspect = Math.max(1.2, Math.min(2.4, innerWidth / Math.max(1, innerHeight)));
     this.aspect = aspect;
-    this.height = BASE_H;
-    this.width = Math.round(BASE_H * aspect);
+    this.height = hd ? Math.max(480, Math.min(720, Math.round(innerHeight))) : 240;
+    this.width = Math.round(this.height * aspect);
     this.renderer.setSize(this.width, this.height, false);
-    this.rt.setSize(this.width, this.height);
     gfx.uRes.value.set(this.width, this.height);
+    if (this.rt) this.rt.dispose();
+    this.rt = new THREE.WebGLRenderTarget(this.width, this.height, {
+      type: hd && this.floatOk ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      minFilter: hd ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter,
+      magFilter: hd ? THREE.LinearFilter : THREE.NearestFilter,
+      generateMipmaps: hd,
+      samples: hd ? 4 : 0,
+      depthBuffer: true,
+    });
     const style = this.canvas.style;
-    // letterbox to the internal aspect ratio
     const w = Math.min(innerWidth, innerHeight * aspect);
     style.width = `${w}px`;
     style.height = `${w / aspect}px`;
+    this.canvas.style.imageRendering = hd ? 'auto' : 'pixelated';
   }
 
   setDither(on: boolean) { this.uniforms.uDither.value = on ? 1 : 0; }
-  setWobble(on: boolean) { gfx.uWobble.value = on ? 1 : 0; }
+  setWobble(on: boolean) { gfx.uWobble.value = on && this.style === 'ps1' ? 1 : 0; }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, t = 0) {
     camera.aspect = this.aspect;
     camera.updateProjectionMatrix();
+    this.uniforms.uTime.value = t;
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null);
