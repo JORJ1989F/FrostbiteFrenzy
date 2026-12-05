@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3 - Graphics tiers and 10x scenery
+
+- Six graphics tiers: Potato, Low, Medium, High, Ultra (default), Supercomputer. Each scales render resolution, MSAA, shadow map size, bloom, texture resolution, anisotropy, snow density, fog and scenery density.
+- Instanced scenery system (`src/game/scatter.ts`) and per-level detail passes (`src/levels/detail.ts`): pines, rocks, mounds, houses, canes, lollipops, presents, lamps, snowmen, icicles, crystals, pipes, tanks, gears, fireflies and more. Roughly 10x the previous prop count at Ultra.
+- Settings menu cycles the graphics tier live; low-FPS advice suggests a lower tier.
+
 ## v1.1 - 100 improvements
 
 ## Movement and mechanics

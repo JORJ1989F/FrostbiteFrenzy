@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mat, flat, glow, boxGeo, patched, gfx } from '../engine/materials';
 import { cloneTex } from '../engine/textures';
 import { Particles } from '../engine/particles';
+import { Q } from '../engine/quality';
 import type { Player } from './player';
 import type { Boss } from './boss';
 import type { CrateState, Events, Kind, LevelMeta, Move, MoveSpec, Solid, V3, Zone } from './types';
@@ -40,6 +41,16 @@ export class World {
   particles: Particles;
   sky: THREE.Mesh | null = null;
   sun!: THREE.DirectionalLight;
+  baseSnow = 400;
+  detailHook: ((w: World) => void) | null = null;
+  tickers: ((t: number) => void)[] = [];
+  /** Re-apply quality settings that live in the world (shadows, snow). */
+  applyQuality() {
+    this.sun.castShadow = Q.shadows;
+    if (Q.shadows) { this.sun.shadow.mapSize.set(Q.shadowSize, Q.shadowSize); this.sun.shadow.map?.dispose(); (this.sun.shadow as unknown as { map: unknown }).map = null; }
+    this.particles.setSnow(Math.round(this.baseSnow * Q.snow));
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true)); });
+  }
   aurora: THREE.Mesh[] = [];
   // stats
   totalLights = 0; totalCrates = 0; totalGifts = 0;
@@ -61,7 +72,7 @@ export class World {
     this.scene.add(new THREE.HemisphereLight(0xdbe8ff, 0x6a78a8, 1.35));
     const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(Q.shadowSize, Q.shadowSize); sun.castShadow = Q.shadows;
     const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 150;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
     this.sun = sun;
@@ -72,8 +83,9 @@ export class World {
   // ---------- setup helpers ----------
   setMeta(m: LevelMeta) {
     this.meta = m;
-    this.particles.setSnow(m.snow ?? 400);
-    this.scene.fog = new THREE.Fog(m.fog, m.fogNear, m.fogFar);
+    this.baseSnow = m.snow ?? 400;
+    this.particles.setSnow(Math.round(this.baseSnow * Q.snow));
+    this.scene.fog = new THREE.Fog(m.fog, m.fogNear * Q.fog, m.fogFar * Q.fog);
     this.scene.background = new THREE.Color(m.fog);
     this.checkpoint.copy(m.spawn);
     // sky dome with vertical gradient
@@ -99,7 +111,7 @@ export class World {
     moon.scale.set(70, 70, 1); moon.position.set(-90, 120, -170); this.sky.add(moon);
     // stars
     const sp: number[] = [];
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < Math.round(160 * Math.max(0.4, Q.detail)); i++) {
       const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + 0.1, r = 240;
       sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
     }
@@ -364,6 +376,7 @@ export class World {
     }
     this.updateEnemies(dt);
     this.updateExtras(dt);
+    for (const fn of this.tickers) fn(t);
     if (this.goal) { const sp = this.goal.mesh.getObjectByName('spin'); if (sp) sp.rotation.y = t * 2; }
     for (const p of this.portals) { p.mesh.rotation.y = Math.sin(t * 0.8) * 0.15; const r = p.mesh.getObjectByName('ring'); if (r) r.rotation.z = t * (p.locked ? 0.3 : 1.5); const dsc = p.mesh.getObjectByName('disc'); if (dsc) dsc.rotation.z = -t * (p.locked ? 0.2 : 1.1); }
     if (this.boulder) this.updateBoulder(dt);
@@ -375,6 +388,7 @@ export class World {
 
   /** Mark everything for the shadow pass and keep the shadow window around the player. */
   finalize() {
+    this.detailHook?.(this);
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || o === this.sky || o.name === 'blob') return;

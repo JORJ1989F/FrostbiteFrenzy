@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { gfx, setStyle as setMaterialStyle } from './materials';
+import { Q } from './quality';
 
 export type Style = 'hd' | 'ps1';
 
@@ -27,7 +28,7 @@ export class Renderer {
   constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = Q.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.floatOk = this.renderer.extensions.has('EXT_color_buffer_float') || this.renderer.extensions.has('EXT_color_buffer_half_float');
     const m = new THREE.ShaderMaterial({
@@ -49,15 +50,17 @@ export class Renderer {
         void main(){
           vec3 c = texture2D(tDiffuse, vUv).rgb;
           if (uHD > 0.5) {
-            vec3 b = textureLod(tDiffuse, vUv, 2.0).rgb * 0.5
-                   + textureLod(tDiffuse, vUv, 3.0).rgb * 0.8
-                   + textureLod(tDiffuse, vUv, 4.0).rgb * 1.0
-                   + textureLod(tDiffuse, vUv, 5.0).rgb * 0.8
-                   + textureLod(tDiffuse, vUv, 6.0).rgb * 0.5;
-            b /= 3.6;
-            float l = dot(b, vec3(0.299, 0.587, 0.114));
-            b *= smoothstep(0.55, 1.6, l);
-            c += b * uBloom * 2.0;
+            if (uBloom > 0.0) {
+              vec3 b = textureLod(tDiffuse, vUv, 2.0).rgb * 0.5
+                     + textureLod(tDiffuse, vUv, 3.0).rgb * 0.8
+                     + textureLod(tDiffuse, vUv, 4.0).rgb * 1.0
+                     + textureLod(tDiffuse, vUv, 5.0).rgb * 0.8
+                     + textureLod(tDiffuse, vUv, 6.0).rgb * 0.5;
+              b /= 3.6;
+              float l = dot(b, vec3(0.299, 0.587, 0.114));
+              b *= smoothstep(0.55, 1.6, l);
+              c += b * uBloom * 2.0;
+            }
             c = aces(c * 0.8);
             float g = dot(c, vec3(0.299, 0.587, 0.114));
             c = mix(vec3(g), c, 1.14);                       // saturation
@@ -85,6 +88,16 @@ export class Renderer {
     this.style = s;
     setMaterialStyle(s === 'hd');
     this.uniforms.uHD.value = s === 'hd' ? 1 : 0;
+    this.uniforms.uBloom.value = Q.bloom;
+    this.resize();
+  }
+
+  /** Re-apply the current quality tier (resolution, AA, bloom, shadows). */
+  applyQuality() {
+    this.renderer.shadowMap.enabled = Q.shadows;
+    this.renderer.shadowMap.type = Q.shadowSize >= 2048 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.uniforms.uBloom.value = Q.bloom;
+    setMaterialStyle(this.style === 'hd');
     this.resize();
   }
 
@@ -92,17 +105,18 @@ export class Renderer {
     const hd = this.style === 'hd';
     const aspect = Math.max(1.2, Math.min(2.4, innerWidth / Math.max(1, innerHeight)));
     this.aspect = aspect;
-    this.height = hd ? Math.max(480, Math.min(720, Math.round(innerHeight))) : 240;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.height = hd ? Math.max(240, Math.min(2160, Math.round(innerHeight * dpr * Q.ss))) : 240;
     this.width = Math.round(this.height * aspect);
     this.renderer.setSize(this.width, this.height, false);
     gfx.uRes.value.set(this.width, this.height);
     if (this.rt) this.rt.dispose();
     this.rt = new THREE.WebGLRenderTarget(this.width, this.height, {
       type: hd && this.floatOk ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      minFilter: hd ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter,
+      minFilter: hd ? (Q.bloom > 0 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter) : THREE.NearestFilter,
       magFilter: hd ? THREE.LinearFilter : THREE.NearestFilter,
-      generateMipmaps: hd,
-      samples: hd ? 4 : 0,
+      generateMipmaps: hd && Q.bloom > 0,
+      samples: hd ? Math.min(Q.msaa, this.renderer.capabilities.maxSamples) : 0,
       depthBuffer: true,
     });
     const style = this.canvas.style;

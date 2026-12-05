@@ -17,7 +17,7 @@ export class Particles {
   points: THREE.Points;
   private snow: THREE.Points;
   private snowBase: Float32Array;
-  private readonly S = 800;
+  private readonly S = 2600;
   private snowN = 400;
   setSnow(n: number) { this.snowN = Math.min(this.S, n); this.snow.geometry.setDrawRange(0, this.snowN); }
 

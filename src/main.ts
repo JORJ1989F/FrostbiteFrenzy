@@ -11,16 +11,18 @@ import { buildChimney } from './levels/chimney';
 import { buildFactory } from './levels/factory';
 import { buildBoss } from './levels/boss';
 import type { Events } from './game/types';
+import { applyDetail } from './levels/detail';
+import { Q, TIERS, setQuality, tierIndex } from './engine/quality';
 
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { quality: 4, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
 const fmtTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -33,6 +35,7 @@ function loadSave(): Save {
       const settings = { ...DEFAULT_SAVE.settings, ...(typeof s.settings === 'object' && s.settings ? s.settings : {}) };
       settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
       if (settings.style !== 'ps1') settings.style = 'hd';
+      if (typeof settings.quality !== 'number' || settings.quality < 0 || settings.quality > 5) settings.quality = 4;
       return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings };
     }
   } catch { /* ignore */ }
@@ -62,6 +65,7 @@ export class Game {
   player: Player;
   levelId = 'hub';
   lives = 3;
+  lowFpsT = 0; advised = false;
   levelTime = 0; levelDeaths = 0; cardT = 0; flashT = 0; fpsT = 0; fpsN = 0;
   acc = 0;
   shake = 0;
@@ -87,6 +91,8 @@ export class Game {
 
   constructor() {
     this.player = new Player(this.ev);
+    setQuality(this.save.settings.quality);
+    this.rend.applyQuality();
     this.lives = START_LIVES[this.save.settings.difficulty];
     this.applySettings();
     addEventListener('keydown', (e) => {
@@ -115,6 +121,7 @@ export class Game {
 
   applySettings() {
     const s = this.save.settings;
+    if (s.quality !== tierIndex) { setQuality(s.quality); this.rend.applyQuality(); this.world?.applyQuality(); this.ev.msg(`Graphics: ${Q.name}. Scenery density applies next time you enter a level; texture detail after a reload.`, 4); }
     this.rend.setStyle(s.style);
     this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
     this.hud.scan.style.display = s.scanlines ? 'block' : 'none';
@@ -146,6 +153,7 @@ export class Game {
     this.player.heatMul = [0.6, 1, 1.5][w.difficulty];
     this.world = w;
     this.player.attach(w);
+    w.detailHook = applyDetail;
     w.finalize();
     this.levelTime = 0; this.levelDeaths = 0;
     this.audio.setTempo(1);
@@ -214,6 +222,7 @@ export class Game {
     this.showMenu('SETTINGS', ['PS1 effects are optional. Change them to taste.'], [
       { label: () => `MUSIC: ${s.music ? 'ON' : 'OFF'}`, act: () => { s.music = !s.music; set(); }, adj: () => { s.music = !s.music; set(); } },
       { label: () => `VOLUME: ${Math.round(s.volume * 100)}%`, adj: (d) => { s.volume = Math.max(0, Math.min(1, +(s.volume + d * 0.1).toFixed(2))); set(); }, act: () => { s.volume = s.volume >= 1 ? 0 : Math.min(1, s.volume + 0.2); set(); } },
+      { label: () => `GRAPHICS: ${TIERS[s.quality].name}  -  ${TIERS[s.quality].blurry}`, act: () => { s.quality = (s.quality + 1) % TIERS.length; set(); }, adj: (d) => { s.quality = (s.quality + d + TIERS.length) % TIERS.length; set(); } },
       { label: () => `VISUAL STYLE: ${s.style === 'hd' ? 'HD' : 'RETRO PS1'}`, act: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); }, adj: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); } },
       { label: () => `RETRO: VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },
       { label: () => `RETRO: DITHER + 15-BIT COLOR: ${s.dither ? 'ON' : 'OFF'}`, act: () => { s.dither = !s.dither; set(); }, adj: () => { s.dither = !s.dither; set(); } },
@@ -409,7 +418,10 @@ export class Game {
     this.hud.card.style.opacity = this.cardT > 0 ? '1' : '0';
     if (this.flashT > 0) { this.flashT -= dt; this.hud.flash.style.opacity = String(Math.max(0, this.flashT / 0.28)); }
     this.fpsN++; this.fpsT += dt;
-    if (this.fpsT >= 0.5) { this.hud.fps.textContent = `${Math.round(this.fpsN / this.fpsT)} FPS`; this.fpsN = 0; this.fpsT = 0; }
+    if (this.fpsT >= 0.5) {
+      const fps = this.fpsN / this.fpsT;
+      if ((this.state === 'level' || this.state === 'hub') && fps < 24) this.lowFpsT += 0.5; else this.lowFpsT = Math.max(0, this.lowFpsT - 0.25);
+      if (this.lowFpsT >= 6 && !this.advised && this.save.settings.quality > 0) { this.advised = true; this.ev.msg('Running slowly? Lower GRAPHICS in Settings (Esc).', 5); } this.hud.fps.textContent = `${Math.round(this.fpsN / this.fpsT)} FPS`; this.fpsN = 0; this.fpsT = 0; }
     if (this.state === 'level' && !this.trans && this.input.pressed('retry')) { this.enterLevel(this.levelId); }
     this.lockedMsgT -= dt;
 

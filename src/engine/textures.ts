@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Q } from './quality';
 
 const cache = new Map<string, THREE.CanvasTexture>();
 let HD = true;
@@ -6,7 +7,7 @@ function applyFilter(t: THREE.Texture) {
   t.magFilter = HD ? THREE.LinearFilter : THREE.NearestFilter;
   t.minFilter = HD ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
   t.generateMipmaps = HD;
-  t.anisotropy = HD ? 8 : 1;
+  t.anisotropy = HD ? Q.aniso : 1;
   t.needsUpdate = true;
 }
 export function setTexQuality(hd: boolean) { HD = hd; for (const t of cache.values()) applyFilter(t); }
@@ -105,15 +106,16 @@ export function tex(name: string): THREE.CanvasTexture {
   if (t) return t;
   const draw = DRAW[name] ?? DRAW.snow;
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  const N = Math.max(64, Q.texRes);
+  c.width = c.height = N;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingEnabled = false;
-  g.scale(2, 2);
+  g.scale(N / 64, N / 64);
   const r = rng(hash(name));
   draw(g, r);
   g.setTransform(1, 0, 0, 1, 0, 0);
   // fine grain so surfaces read as material instead of flat color
-  const img = g.getImageData(0, 0, 128, 128), d = img.data;
+  const img = g.getImageData(0, 0, N, N), d = img.data;
   for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
   g.putImageData(img, 0, 0);
   t = new THREE.CanvasTexture(c);
