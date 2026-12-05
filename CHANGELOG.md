@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.6 - Claymation mode
+
+- Settings: CLAYMATION MODE. Lumpy clay shapes, fingerprint smudges, tilt-shift focus, 12 fps stop-motion. An in-engine imitation of a clay render, not pre-rendered Blender assets.
+
 ## v2.5 - Default graphics High
 
 - Default graphics raised to High (phones stay on Medium). Existing desktop saves below High are bumped to High once.

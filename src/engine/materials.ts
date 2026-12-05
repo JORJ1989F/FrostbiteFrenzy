@@ -5,6 +5,7 @@ import { tex, setTexQuality } from './textures';
 export const gfx = {
   uRes: { value: new THREE.Vector2(320, 240) },
   uWobble: { value: 0 },
+  uClay: { value: 0 },
   hd: true,
   stopMotion: false,
 };
@@ -16,9 +17,11 @@ function patch<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRes = gfx.uRes;
     sh.uniforms.uWobble = gfx.uWobble;
+    sh.uniforms.uClay = gfx.uClay;
     sh.vertexShader =
-      'uniform vec2 uRes; uniform float uWobble;\n' +
-      sh.vertexShader.replace(
+      'uniform vec2 uRes; uniform float uWobble; uniform float uClay;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed += normal * (sin(position.x * 3.1 + position.y * 2.3) * sin(position.z * 2.7 + position.x * 1.7) + 0.5 * sin(position.y * 7.3 + position.z * 5.1)) * 0.035 * uClay;`).replace(
         '#include <project_vertex>',
         `#include <project_vertex>
         { vec4 q = gl_Position; vec2 n = q.xy / q.w;

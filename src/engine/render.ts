@@ -18,6 +18,7 @@ export class Renderer {
     uHD: { value: 1 },
     uBloom: { value: 0.55 },
     uTime: { value: 0 },
+    uClay: gfx.uClay,
   };
   style: Style = 'hd';
   width = 960;
@@ -37,7 +38,8 @@ export class Renderer {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uDither; uniform float uLevels;
-        uniform float uHD; uniform float uBloom; uniform float uTime;
+        uniform float uHD; uniform float uBloom; uniform float uTime; uniform float uClay;
+        float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), c2 = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453); return mix(mix(a, b, f.x), mix(c2, d, f.x), f.y); }
         varying vec2 vUv;
         float bayer(vec2 p){
           int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0));
@@ -48,7 +50,8 @@ export class Renderer {
         float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main(){
-          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float tilt = clamp(abs(vUv.y - 0.55) * 2.0 - 0.3, 0.0, 1.0) * uClay * 1.4;   // tilt-shift miniature focus
+          vec3 c = tilt > 0.0 ? textureLod(tDiffuse, vUv, tilt * 2.6).rgb : texture2D(tDiffuse, vUv).rgb;
           if (uHD > 0.5) {
             if (uBloom > 0.0) {
               vec3 b = textureLod(tDiffuse, vUv, 2.0).rgb * 0.5
@@ -67,6 +70,13 @@ export class Renderer {
             c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);       // contrast
             c *= vec3(1.07, 1.0, 0.93) * mix(vec3(1.04, 0.97, 1.06), vec3(1.0), smoothstep(0.0, 0.5, g)); // warm highlights, plum shadows
             c = c * 0.94 + vec3(0.035, 0.022, 0.03);      // lifted, soft blacks
+            if (uClay > 0.5) {
+              vec2 px = vUv * uRes;
+              float fp = vnoise(px * 0.09) * 0.6 + vnoise(px * 0.31) * 0.4;        // fingerprint smudges
+              float ridge = sin((px.x * 0.7 + px.y * 0.4 + fp * 14.0)) * 0.5 + 0.5;
+              c *= 0.84 + fp * 0.3 + ridge * 0.05;
+              c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.12);
+            }
             c = pow(c, vec3(1.0 / 2.2));
             vec2 q = vUv - 0.5;
             c *= mix(vec3(1.0), vec3(1.0, 0.92, 0.86), dot(q, q) * 1.6) * (1.0 - dot(q, q) * 0.7); // warm vignette

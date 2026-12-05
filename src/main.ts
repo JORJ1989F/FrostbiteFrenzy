@@ -18,14 +18,14 @@ import { Q, TIERS, setQuality, tierIndex } from './engine/quality';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; qHigh?: boolean; shake: boolean; stopMotion: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; qHigh?: boolean; shake: boolean; stopMotion: boolean; clay: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[]; scarf?: number }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
 import { IS_TOUCH, TouchControls } from './engine/touch';
 import { Guide } from './game/guide';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 3, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 3, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, clay: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const SCARVES: { name: string; color: number; need: string | null; hint: string }[] = [
   { name: 'Candy red', color: 0xffffff, need: null, hint: '' },
@@ -153,7 +153,7 @@ export class Game {
     const s = this.save.settings;
     if (s.quality !== tierIndex) { setQuality(s.quality); this.rend.applyQuality(); this.world?.applyQuality(); this.ev.msg(`Graphics: ${Q.name}. Scenery density applies next time you enter a level; texture detail after a reload.`, 4); }
     this.rend.setStyle(s.style);
-    gfx.stopMotion = !!s.stopMotion; this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
+    gfx.stopMotion = !!(s.stopMotion || s.clay); gfx.uClay.value = s.clay && s.style === 'hd' ? 1 : 0; this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
     this.hud.scan.style.display = s.scanlines ? 'block' : 'none';
     this.hud.fps.style.display = s.fps ? 'block' : 'none';
     this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.applyVolume();
@@ -290,6 +290,7 @@ export class Game {
       { label: () => `VOLUME: ${Math.round(s.volume * 100)}%`, adj: (d) => { s.volume = Math.max(0, Math.min(1, +(s.volume + d * 0.1).toFixed(2))); set(); }, act: () => { s.volume = s.volume >= 1 ? 0 : Math.min(1, s.volume + 0.2); set(); } },
       { label: () => `GRAPHICS: ${TIERS[s.quality].name}  -  ${TIERS[s.quality].blurry}`, act: () => { s.quality = (s.quality + 1) % TIERS.length; set(); }, adj: (d) => { s.quality = (s.quality + d + TIERS.length) % TIERS.length; set(); } },
       { label: () => `VISUAL STYLE: ${s.style === 'hd' ? 'HD' : 'RETRO PS1'}`, act: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); }, adj: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); } },
+      { label: () => `CLAYMATION MODE: ${s.clay ? 'ON' : 'OFF'}`, act: () => { s.clay = !s.clay; set(); }, adj: () => { s.clay = !s.clay; set(); } },
       { label: () => `STOP-MOTION: ${s.stopMotion ? 'ON' : 'OFF'}`, act: () => { s.stopMotion = !s.stopMotion; set(); }, adj: () => { s.stopMotion = !s.stopMotion; set(); } },
       { label: () => `RETRO: VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },
       { label: () => `RETRO: DITHER + 15-BIT COLOR: ${s.dither ? 'ON' : 'OFF'}`, act: () => { s.dither = !s.dither; set(); }, adj: () => { s.dither = !s.dither; set(); } },
