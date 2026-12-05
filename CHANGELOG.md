@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.7 - Breathers
+
+- Each auto-checkpoint is now a rest point: it restores your hat and warms you up.
+
 ## v2.6 - Claymation mode
 
 - Settings: CLAYMATION MODE. Lumpy clay shapes, fingerprint smudges, tilt-shift focus, 12 fps stop-motion. An in-engine imitation of a clay render, not pre-rendered Blender assets.

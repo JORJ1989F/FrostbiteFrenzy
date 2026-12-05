@@ -414,7 +414,7 @@ export class Game {
       const prog = THREE.MathUtils.clamp(((p.pos.x - s.x) * dx + (p.pos.z - s.z) * dz) / (dx * dx + dz * dz), 0, 1);
       const band = Math.floor(prog * 4);
       if (band > this.autoBand && band < 4 && p.ground && !p.ground.move && !p.ground.crumble && !p.ground.crate && !w.enemies.some((e) => e.state !== 'dead' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 5) && !w.hazards.some((hz) => Math.hypot(hz.c.x - p.pos.x, hz.c.z - p.pos.z) < 5)) {
-        this.autoBand = band; w.checkpoint.set(p.pos.x, p.pos.y + 0.3, p.pos.z); this.ev.msg('Checkpoint saved', 1.4); this.audio.sfx('bell');
+        this.autoBand = band; w.checkpoint.set(p.pos.x, p.pos.y + 0.3, p.pos.z); const warmed = !p.hat || p.melt > 0; p.melt = 0; p.hat = true; this.ev.msg(warmed ? 'Checkpoint saved - warmed up!' : 'Checkpoint saved', 1.6); this.audio.sfx(warmed ? 'cocoa' : 'bell'); // breather
       }
     }
     if (p.dead && p.deadT <= 0) {
