@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { World } from '../game/world';
 import { mat, glow } from '../engine/materials';
 import { tree, cane, present, house, lamp, sprite, lightString, backdrop, snowman, mound, ground } from '../game/decor';
+import { IS_TOUCH as T } from '../engine/touch';
 
 export interface HubStatus { [id: string]: { done: boolean; pct: number; star: boolean } }
 
@@ -34,8 +35,8 @@ export function buildHub(w: World, st: HubStatus) {
   const orn = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), glow(0xffd23f)); orn.position.set(0, 2.4, 5); w.scene.add(orn); w.spinner(orn, 'y', 1.6);
   tree(w.scene, -30, 0, -26, 3.2); tree(w.scene, 30, 0, -26, 3.2);
   // tutorial signs
-  const s1 = sprite('SPACE: JUMP (x2 = DOUBLE JUMP)', '#ffffff', 7); s1.position.set(-6.5, 3.4, 9); w.scene.add(s1);
-  const s2 = sprite('J: SPIN  K: ROLL  AIR ROLL: POUND', '#ffffff', 7); s2.position.set(6.5, 3.4, 9); w.scene.add(s2);
+  const s1 = sprite(T ? 'JUMP (tap twice = DOUBLE JUMP)' : 'SPACE: JUMP (x2 = DOUBLE JUMP)', '#ffffff', 7); s1.position.set(-6.5, 3.4, 9); w.scene.add(s1);
+  const s2 = sprite(T ? 'SPIN  ROLL  AIR ROLL = POUND' : 'J: SPIN  K: ROLL  AIR ROLL: POUND', '#ffffff', 7); s2.position.set(6.5, 3.4, 9); w.scene.add(s2);
 
   // portals
   const defs = [

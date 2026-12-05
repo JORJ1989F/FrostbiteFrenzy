@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5 - Mobile mode
+
+- Touch controls on phones and tablets: floating left-thumb stick, JUMP / SPIN / ROLL buttons, pause button, multi-touch.
+- iPhone layout: safe areas, no pinch/double-tap zoom or scroll bounce, rotate-to-landscape prompt, Add to Home Screen full-screen meta tags.
+- Mobile defaults: Medium graphics, render size capped at 1080p, auto-pause when the app is hidden or the phone is rotated to portrait.
+- Large tappable menus; audio unlock on touch for iOS. Add ?touch=1 to the URL to force touch mode.
+
 ## v1.4 - Sprite detail
 
 - Sir Flurry: mouth of coal, eyebrows, earmuffs, twig fingers, boots, scarf stripes, snowflake flecks.

@@ -22,6 +22,7 @@ interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
+import { IS_TOUCH, TouchControls } from './engine/touch';
 const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { quality: 4, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
@@ -39,12 +40,15 @@ function loadSave(): Save {
       return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings };
     }
   } catch { /* ignore */ }
-  return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+  const d: Save = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+  if (IS_TOUCH) d.settings.quality = 2; // phones: Medium by default for a steady frame rate
+  return d;
 }
 
 interface MenuItem { label: () => string; act?: () => void; adj?: (d: number) => void }
 
 const CONTROLS = [
+  ...(IS_TOUCH ? ['TOUCH: drag on the left half to move, JUMP / SPIN / ROLL buttons on the right (II to pause)'] : []),
   'MOVE: WASD / Arrows / Left stick',
   'JUMP: Space (press again in air to double jump)',
   'SPIN: J / Shift (breaks crates, stuns enemies, deflects shards)',
@@ -66,6 +70,7 @@ export class Game {
   levelId = 'hub';
   lives = 3;
   lowFpsT = 0; advised = false;
+  touch: TouchControls | null = null;
   levelTime = 0; levelDeaths = 0; cardT = 0; flashT = 0; fpsT = 0; fpsN = 0;
   acc = 0;
   shake = 0;
@@ -102,7 +107,13 @@ export class Game {
       if (e.code === 'F3') { e.preventDefault(); this.save.settings.fps = !this.save.settings.fps; this.applySettings(); this.persist(); }
     });
     addEventListener('blur', () => { if (this.state === 'level' || this.state === 'hub') this.openPause(); });
-    this.overlay.addEventListener('mousemove', (e) => {
+    if (IS_TOUCH) this.touch = new TouchControls(this.input, () => { if (this.state === 'level' || this.state === 'hub') this.openPause(); });
+    const autoPause = () => { if (this.state === 'level' || this.state === 'hub') this.openPause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+    addEventListener('pagehide', autoPause);
+    if (IS_TOUCH) matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) autoPause(); });
+    this.overlay.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
       const el = (e.target as HTMLElement).closest('[data-i]') as HTMLElement | null;
       if (el) { const i = +el.dataset.i!; if (i !== this.menuIdx) { this.menuIdx = i; this.audio.sfx('menu'); this.renderMenu(); } }
     });
@@ -115,7 +126,7 @@ export class Game {
     this.loadWorld('hub');
     this.openTitle();
     const unlock = () => { this.audio.unlock(); this.audio.ambience(this.levelId !== 'factory'); };
-    addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
+    addEventListener('keydown', unlock); addEventListener('pointerdown', unlock); addEventListener('touchend', unlock, { passive: true }); addEventListener('click', unlock);
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -193,7 +204,7 @@ export class Game {
   renderMenu() {
     const big = this.state === 'title';
     const items = this.menu.map((m, i) => `<p data-i="${i}" class="${i === this.menuIdx ? 'sel' : ''}">${i === this.menuIdx ? '▶ ' : '&nbsp;&nbsp;'}${m.label()}</p>`).join('');
-    this.overlay.innerHTML = `<h1 style="font-size:${big ? 56 : 36}px">${this.menuTitle}</h1>${this.menuLines.map((l) => `<p class="dim">${l}</p>`).join('')}<div style="margin-top:14px">${items}</div><p class="dim" style="font-size:13px;margin-top:18px">UP/DOWN select · ENTER confirm · ESC back · mouse works too</p>`;
+    this.overlay.innerHTML = `<h1 style="font-size:${big ? 56 : 36}px">${this.menuTitle}</h1>${this.menuLines.map((l) => `<p class="dim">${l}</p>`).join('')}<div style="margin-top:14px">${items}</div><p class="dim" style="font-size:13px;margin-top:18px">${IS_TOUCH ? 'Tap an option' : 'UP/DOWN select · ENTER confirm · ESC back · mouse works too'}</p>`;
     this.overlay.classList.remove('hidden');
   }
   closeOverlay() { this.menu = []; this.overlay.classList.add('hidden'); this.overlay.innerHTML = ''; }
@@ -391,7 +402,8 @@ export class Game {
     }
     h.prog.style.width = `${Math.round(prog * 100)}%`;
     h.prog.parentElement!.style.visibility = playing && inLevel && w.goal ? 'visible' : 'hidden';
-    h.hint.textContent = playing ? 'SPACE jump (x2) · J spin · K roll · ROLL in air = ground pound · R retry · Esc pause' : '';
+    this.touch?.show(playing && !this.menu.length);
+    h.hint.textContent = playing && !IS_TOUCH ? 'SPACE jump (x2) · J spin · K roll · ROLL in air = ground pound · R retry · Esc pause' : '';
     const best = this.save.levels[this.levelId]?.best;
     if (playing && inLevel && best) h.time.textContent += `  (BEST ${fmtTime(best)})`;
   }

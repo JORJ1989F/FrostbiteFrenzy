@@ -21,6 +21,8 @@ export class Input {
   /** analog movement, x right, y screen-up */
   x = 0;
   y = 0;
+  /** analog stick from on-screen touch controls */
+  touchX = 0; touchY = 0;
 
   constructor() {
     addEventListener('keydown', (e) => {
@@ -32,7 +34,7 @@ export class Input {
     addEventListener('blur', () => this.down.clear());
   }
   /** Used by tests / touch: hold a virtual key. */
-  setVirtual(code: string, on: boolean) { if (on) this.down.add(code); else this.down.delete(code); }
+  setVirtual(code: string, on: boolean) { if (on) { this.down.add(code); this.tapped.add(code); } else this.down.delete(code); }
 
   update() {
     this.prev = this.cur;
@@ -54,6 +56,7 @@ export class Input {
       cur.roll = cur.roll || b(1) || b(7) || b(5);
       cur.pause = cur.pause || b(9);
     }
+    ax += this.touchX; ay += this.touchY;
     ax += (cur.right ? 1 : 0) - (cur.left ? 1 : 0);
     ay += (cur.up ? 1 : 0) - (cur.down ? 1 : 0);
     const m = Math.hypot(ax, ay);

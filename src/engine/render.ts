@@ -106,7 +106,8 @@ export class Renderer {
     const aspect = Math.max(1.2, Math.min(2.4, innerWidth / Math.max(1, innerHeight)));
     this.aspect = aspect;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.height = hd ? Math.max(240, Math.min(2160, Math.round(innerHeight * dpr * Q.ss))) : 240;
+    const touch = matchMedia('(pointer: coarse)').matches || /[?&]touch=1/.test(location.search);
+    this.height = hd ? Math.max(240, Math.min(touch ? 1080 : 2160, Math.round(innerHeight * dpr * Q.ss))) : 240;
     this.width = Math.round(this.height * aspect);
     this.renderer.setSize(this.width, this.height, false);
     gfx.uRes.value.set(this.width, this.height);

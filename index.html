@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <title>Frostbite Frenzy</title>
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Frostbite Frenzy" />
+<meta name="theme-color" content="#0b1030" />
+<meta name="format-detection" content="telephone=no" />
 <style>
   html,body{margin:0;height:100%;background:#0b1030;overflow:hidden;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;font-weight:700;color:#fff}
   #game{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
@@ -30,6 +36,30 @@
   .sel{color:#ffd23f}
   .dim{opacity:.7}
   .hidden{display:none!important}
+  html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:none;position:fixed;width:100%}
+  #overlay{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;justify-content:flex-start;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+  #overlay::before,#overlay::after{content:'';flex:1 0 0}
+  #touch{position:fixed;inset:0;display:none;pointer-events:none;z-index:5}
+  #touch .tzone{position:absolute;left:0;top:0;width:50%;height:100%;pointer-events:auto;touch-action:none}
+  #touch .tbase{display:none;position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12)}
+  #touch .tknob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.65);transform:translate(-50%,-50%)}
+  #touch .tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;text-shadow:1px 1px 0 #000;border:3px solid rgba(255,255,255,.7);background:rgba(20,40,110,.45);-webkit-backdrop-filter:blur(2px)}
+  #touch .tbtn.on{background:rgba(255,210,63,.7);transform:scale(.94)}
+  #touch .tjump{width:104px;height:104px;right:calc(22px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));font-size:19px;background:rgba(40,160,70,.5)}
+  #touch .tspin{width:76px;height:76px;right:calc(138px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
+  #touch .troll{width:76px;height:76px;right:calc(70px + env(safe-area-inset-right));bottom:calc(136px + env(safe-area-inset-bottom))}
+  #touch .tpause{position:absolute;pointer-events:auto;touch-action:none;width:46px;height:46px;border-radius:12px;right:calc(14px + env(safe-area-inset-right));top:calc(100px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:center;background:rgba(20,40,110,.45);border:2px solid rgba(255,255,255,.6);font-size:18px;color:#fff}
+  #rotate{display:none;position:fixed;inset:0;z-index:50;background:#0b1030;align-items:center;justify-content:center;text-align:center;font-size:22px;padding:24px}
+  @media (orientation:portrait){body.touch #rotate{display:flex}}
+  body.touch #hint{display:none}
+  body.touch #overlay p[data-i]{padding:9px 28px;margin:4px 0;border:2px solid rgba(255,255,255,.25);border-radius:12px;min-width:200px;background:rgba(255,255,255,.07)}
+  @media (max-height:520px){
+    #hud{font-size:14px;gap:12px;padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left))}
+    #side{width:130px;font-size:11px;right:calc(10px + env(safe-area-inset-right));top:calc(30px + env(safe-area-inset-top))}
+    #boss{top:30px;font-size:13px}#card{font-size:30px}#msg{font-size:16px;bottom:30%;padding:0 20%}
+    #overlay h1{font-size:32px!important;margin:0}#overlay p{font-size:15px;margin:1px}
+    body.touch #overlay p[data-i]{padding:5px 22px;margin:2px 0}
+  }
 </style>
 </head>
 <body>
