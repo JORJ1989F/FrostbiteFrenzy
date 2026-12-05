@@ -21,9 +21,9 @@ export function buildHub(w: World, st: HubStatus) {
   for (const [x, z] of [[-8, 8], [8, 8], [-8, -2], [8, -2]] as const) lamp(w.scene, x, 0, z);
   lightString(w.scene, new THREE.Vector3(-8, 3, 8), new THREE.Vector3(8, 3, 8), 14, 1.2);
   lightString(w.scene, new THREE.Vector3(-8, 3, -2), new THREE.Vector3(8, 3, -2), 14, 1.2);
-  for (const [x, z] of [[-4, 4], [4, 5], [-12, -8], [12, -8], [-3, 17], [3, 17]] as const) cane(w.scene, x, 0, z, 2.4 + (x % 2));
-  [[-5, 3, 0xd6203a], [-4, 3.5, 0x1fae5a], [5, 3, 0x2a58c8], [-17, -8, 0xd6203a], [17, -9, 0xffd23f]].forEach(([x, z, c], i) => present(w.scene, x as number, 0, z as number, c as number, 1 + (i % 2) * 0.4));
-  const sign = sprite('NORTH POLE PLAZA', '#ffd23f', 12); sign.position.set(0, 7, -20); w.scene.add(sign);
+  for (const [x, z] of [[-10, 4], [10, 5], [-16, -8], [16, -8], [-9, 17], [9, 17]] as const) cane(w.scene, x, 0, z, 2.4 + (x % 2));
+  [[-11, 3, 0xd6203a], [-10, 3.5, 0x1fae5a], [11, 3, 0x2a58c8], [-17, -8, 0xd6203a], [17, -9, 0xffd23f]].forEach(([x, z, c], i) => present(w.scene, x as number, 0, z as number, c as number, 1 + (i % 2) * 0.4));
+  const sign = sprite('NORTH POLE PLAZA', '#ffd23f', 12); sign.position.set(0, 11, -22); w.scene.add(sign);
   backdrop(w.scene, 0, 0, 0x2a3f8a, 14, 100);
 
   // portals
