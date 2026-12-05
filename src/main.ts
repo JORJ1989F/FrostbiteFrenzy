@@ -17,13 +17,14 @@ import { Q, TIERS, setQuality, tierIndex } from './engine/quality';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
-interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings }
+interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[] }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
 import { IS_TOUCH, TouchControls } from './engine/touch';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { quality: 4, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+import { Guide } from './game/guide';
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 4, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
 const fmtTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -37,7 +38,7 @@ function loadSave(): Save {
       settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
       if (settings.style !== 'ps1') settings.style = 'hd';
       if (typeof settings.quality !== 'number' || settings.quality < 0 || settings.quality > 5) settings.quality = 4;
-      return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings };
+      return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings, tutorialDone: !!s.tutorialDone, seen: Array.isArray(s.seen) ? s.seen.filter((x: unknown) => typeof x === 'string') : [] };
     }
   } catch { /* ignore */ }
   const d: Save = JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -71,6 +72,8 @@ export class Game {
   lives = 3;
   lowFpsT = 0; advised = false;
   touch: TouchControls | null = null;
+  guide!: Guide;
+  autoBand = 0;
   levelTime = 0; levelDeaths = 0; cardT = 0; flashT = 0; fpsT = 0; fpsN = 0;
   acc = 0;
   shake = 0;
@@ -96,6 +99,8 @@ export class Game {
 
   constructor() {
     this.player = new Player(this.ev);
+    const self = this;
+    this.guide = new Guide({ get world() { return self.world; }, get player() { return self.player; }, get camera() { return self.camera; }, get state() { return self.state; }, get trans() { return self.trans; }, get levelId() { return self.levelId; }, get save() { return self.save; }, persist: () => this.persist(), sfx: (n: string) => this.audio.sfx(n) } as never);
     setQuality(this.save.settings.quality);
     this.rend.applyQuality();
     this.lives = START_LIVES[this.save.settings.difficulty];
@@ -128,7 +133,7 @@ export class Game {
     this.openTitle();
     const unlock = () => { this.audio.unlock(); this.audio.ambience(this.levelId !== 'factory'); };
     addEventListener('keydown', unlock); addEventListener('pointerdown', unlock); addEventListener('touchend', unlock, { passive: true }); addEventListener('click', unlock);
-    requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame((t) => { this.frame(t); (window as unknown as { __booted: boolean }).__booted = true; const l = document.getElementById('loading'); if (l) l.style.display = 'none'; });
   }
 
   applySettings() {
@@ -167,7 +172,7 @@ export class Game {
     this.player.attach(w);
     w.detailHook = applyDetail;
     w.finalize();
-    this.levelTime = 0; this.levelDeaths = 0;
+    this.levelTime = 0; this.levelDeaths = 0; this.autoBand = 0;
     this.audio.setTempo(1);
     this.audio.ambience(id !== 'factory');
     this.player.lights = 0;
@@ -227,10 +232,12 @@ export class Game {
       }
       return `<div data-i="${i}" class="${cls}${i === this.menuIdx ? ' sel' : ''}">${inner}</div>`;
     });
-    const info = this.menuLines.length >= 2 && this.menuLines.every((l) => /^[^:]{1,24}: /.test(l));
-    const lines = info
-      ? `<div class="group info">${this.menuLines.map((l) => { const k = l.indexOf(': '); return `<div class="row"><span class="nm">${esc(tc(l.slice(0, k)))}</span><span class="vl">${esc(l.slice(k + 2))}</span></div>`; }).join('')}</div>`
-      : this.menuLines.filter(Boolean).map((l, i) => `<p class="cap${i === 0 && big ? ' tag' : ''}">${esc(l)}</p>`).join('');
+    const isInfo = (l: string) => /^[^:>]{1,24}: /.test(l) && !big;
+    const infoLines = this.menuLines.filter(isInfo), capLines = this.menuLines.filter((l) => !isInfo(l) && !l.startsWith('> ') && l);
+    const hintLines = this.menuLines.filter((l) => l.startsWith('> '));
+    const lines = capLines.map((l, i) => `<p class="cap${i === 0 && big ? ' tag' : ''}">${esc(l)}</p>`).join('')
+      + (infoLines.length ? `<div class="group info">${infoLines.map((l) => { const k = l.indexOf(': '); return `<div class="row"><span class="nm">${esc(tc(l.slice(0, k)))}</span><span class="vl">${esc(l.slice(k + 2))}</span></div>`; }).join('')}</div>` : '')
+      + hintLines.map((l) => `<p class="cap hintline">${esc(l.slice(2))}</p>`).join('');
     const d = new Date(), clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
     const hint = IS_TOUCH ? 'Tap an option' : '<kbd>&uarr;</kbd><kbd>&darr;</kbd> select &nbsp; <kbd>Enter</kbd> confirm &nbsp; <kbd>Esc</kbd> back &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd> adjust';
     const first = rows.length > 1 && !this.menu[0] ? 0 : 0; void first;
@@ -250,7 +257,7 @@ export class Game {
     const cleared = ['candy', 'chimney', 'factory'].filter((k) => lv[k]?.done).length;
     const stars = ['candy', 'chimney', 'factory', 'boss'].filter((k) => lv[k]?.star).length;
     this.showMenu('FROSTBITE FRENZY', ['A snowman. A stolen Christmas. One big spin.', `Levels cleared ${cleared}/3 · Golden stars ${stars}/4${lv.boss?.done ? ' · Baron defeated' : ''}`, `${VERSION} · sound starts on your first key press`], [
-      { label: () => 'START', act: () => { this.audio.sfx('select'); this.state = 'hub'; this.closeOverlay(); this.ev.msg('Welcome to North Pole Plaza! Walk into a portal.', 3.5); } },
+      { label: () => 'START', act: () => { this.audio.sfx('select'); this.state = 'hub'; this.closeOverlay(); if (!this.save.tutorialDone) this.guide.startTutorial(); else this.ev.msg('Welcome back! Walk into a portal.', 3); } },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openTitle()) },
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openTitle()) },
       { label: () => 'CREDITS', act: () => this.openCredits() },
@@ -275,6 +282,7 @@ export class Game {
       { label: () => `SCREEN SHAKE: ${s.shake ? 'ON' : 'OFF'}`, act: () => { s.shake = !s.shake; set(); }, adj: () => { s.shake = !s.shake; set(); } },
       { label: () => `REDUCE MOTION: ${s.reduceMotion ? 'ON' : 'OFF'}`, act: () => { s.reduceMotion = !s.reduceMotion; set(); }, adj: () => { s.reduceMotion = !s.reduceMotion; set(); } },
       { label: () => `SCANLINES: ${s.scanlines ? 'ON' : 'OFF'}`, act: () => { s.scanlines = !s.scanlines; set(); }, adj: () => { s.scanlines = !s.scanlines; set(); } },
+      { label: () => `OBJECTIVE MARKER: ${s.marker ? 'ON' : 'OFF'}`, act: () => { s.marker = !s.marker; set(); }, adj: () => { s.marker = !s.marker; set(); } },
       { label: () => `FPS COUNTER: ${s.fps ? 'ON' : 'OFF'}`, act: () => { s.fps = !s.fps; set(); }, adj: () => { s.fps = !s.fps; set(); } },
       { label: () => `DIFFICULTY: ${DIFF_NAMES[s.difficulty]} (next level)`, act: () => { s.difficulty = (s.difficulty + 1) % 3; set(); }, adj: (d) => { s.difficulty = (s.difficulty + d + 3) % 3; set(); } },
       { label: () => 'RESET PROGRESS', act: () => this.confirmReset(back) },
@@ -303,19 +311,23 @@ export class Game {
     this.showMenu('PAUSED', this.pauseLines(), [
       { label: () => 'RESUME', act: resume },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openPause2(resume)) },
+      ...(this.levelId === 'hub' ? [{ label: () => 'REPLAY TUTORIAL', act: () => { resume(); this.guide.startTutorial(); } }] : []),
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openPause2(resume)) },
       ...(this.levelId !== 'hub' ? [{ label: () => 'RESTART LEVEL', act: () => { this.state = this.prevState; this.enterLevel(this.levelId); } }] : []),
       ...(this.levelId !== 'hub' ? [{ label: () => 'QUIT TO HUB', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }] : []),
     ], resume);
   }
   pauseLines() {
-    const w = this.world;
-    return this.levelId === 'hub' ? [w.meta.name, `Difficulty: ${DIFF_NAMES[this.save.settings.difficulty]}`] : [w.meta.name, `Time ${fmtTime(this.levelTime)}   Deaths ${this.levelDeaths}`, `Lights ${w.lights}/${w.totalLights}  Crates ${w.crates}/${w.totalCrates}  Gifts ${w.gifts}/${w.totalGifts}`];
+    const w = this.world, lv = this.save.levels;
+    const cleared = ['candy', 'chimney', 'factory'].filter((k) => lv[k]?.done).length;
+    if (this.levelId === 'hub') return [w.meta.name, `Goal: ${cleared >= 3 ? 'Face the Frost Baron!' : 'Clear all 3 levels (' + cleared + '/3 done)'}`, `Difficulty: ${DIFF_NAMES[this.save.settings.difficulty]}`, '> Walk into a glowing portal to enter a level. The Frost Baron portal opens after all three.'];
+    return [w.meta.name, `Goal: ${w.meta.boss ? 'Defeat the Frost Baron' : 'Reach the finish gate'}`, `Time: ${fmtTime(this.levelTime)}`, `Deaths: ${this.levelDeaths}`, `Lights: ${w.lights}/${w.totalLights}`, `Crates: ${w.crates}/${w.totalCrates}`, `Gifts: ${w.gifts}/${w.totalGifts}`, `Golden star: ${w.star ? 'Found' : 'Not yet'}`, '> Bonus: break crates, find gifts and the golden star for 100% completion.'];
   }
   openPause2(resume: () => void) {
     this.showMenu('PAUSED', this.pauseLines(), [
       { label: () => 'RESUME', act: resume },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openPause2(resume)) },
+      ...(this.levelId === 'hub' ? [{ label: () => 'REPLAY TUTORIAL', act: () => { resume(); this.guide.startTutorial(); } }] : []),
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openPause2(resume)) },
       ...(this.levelId !== 'hub' ? [{ label: () => 'RESTART LEVEL', act: () => { this.state = this.prevState; this.enterLevel(this.levelId); } }] : []),
       ...(this.levelId !== 'hub' ? [{ label: () => 'QUIT TO HUB', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }] : []),
@@ -338,10 +350,18 @@ export class Game {
     this.state = 'clear';
     this.showMenu('LEVEL CLEAR!', [
       w.meta.name,
-      `Time: ${fmtTime(this.levelTime)}${record ? '  NEW RECORD!' : `  (best ${fmtTime(prev.best ?? 0)})`}`,
-      `Lights: ${w.lights}/${w.totalLights}   Crates: ${w.crates}/${w.totalCrates}   Gifts: ${w.gifts}/${w.totalGifts}`,
-      `Golden star: ${w.star ? '★ YES' : 'not found'}   Deaths: ${this.levelDeaths}${flawless ? '  FLAWLESS +5%' : ''}`,
+      `Rating: ${'★'.repeat(pct >= 90 ? 3 : pct >= 60 ? 2 : 1)}${'☆'.repeat(pct >= 90 ? 0 : pct >= 60 ? 1 : 2)}`,
+      `Time: ${fmtTime(this.levelTime)}${record ? ' (new record!)' : ` (best ${fmtTime(prev.best ?? 0)})`}`,
+      `Lights: ${w.lights}/${w.totalLights}`,
+      `Crates: ${w.crates}/${w.totalCrates}`,
+      `Gifts: ${w.gifts}/${w.totalGifts}`,
+      `Golden star: ${w.star ? 'Found' : 'Not found'}`,
+      `Deaths: ${this.levelDeaths}${flawless ? ' (flawless +5%)' : ''}`,
       `Completion: ${pct}%`,
+      ...(w.gifts < w.totalGifts ? [`> ${w.totalGifts - w.gifts} gift${w.totalGifts - w.gifts > 1 ? 's' : ''} missed. They hide off the main path, in corners and on high ledges.`] : []),
+      ...(!w.star && w.hasStar ? ['> The golden star is hidden somewhere in this level. Look for a side path or a high ledge.'] : []),
+      ...(w.crates < w.totalCrates ? ['> Break every crate: spin (J), roll (K) or jump on them.'] : []),
+      ...(pct >= 90 ? ['> Amazing run!'] : ['> Replay for a better rating: collect more lights and avoid deaths.']),
     ], [{ label: () => 'BACK TO PLAZA', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }]);
   }
   onBossDefeated() {
@@ -363,11 +383,21 @@ export class Game {
     w.update(h);
     p.update(h, this.input);
     const r = interact(w, p, h);
+    this.guide.update(h);
     this.lives = p.lives;
     if (this.levelId === 'hub') {
       if (r.portal && !this.trans) this.enterLevel(r.portal);
       else if (r.lockedPortal && this.lockedMsgT <= 0) { this.ev.msg('Locked! Clear all three levels first.', 2); this.audio.sfx('locked'); this.lockedMsgT = 2.2; }
     } else if (r.finished && this.state === 'level' && !p.dead) this.finishLevel();
+    else if (this.state === 'level' && !p.dead && w.goal && !w.meta.boss) {
+      // automatic checkpoints every quarter of the way, on solid ground only
+      const s = w.meta.spawn, g = w.goal.pos, dx = g.x - s.x, dz = g.z - s.z;
+      const prog = THREE.MathUtils.clamp(((p.pos.x - s.x) * dx + (p.pos.z - s.z) * dz) / (dx * dx + dz * dz), 0, 1);
+      const band = Math.floor(prog * 4);
+      if (band > this.autoBand && band < 4 && p.ground && !p.ground.move && !p.ground.crumble && !p.ground.crate && !w.enemies.some((e) => e.state !== 'dead' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 5) && !w.hazards.some((hz) => Math.hypot(hz.c.x - p.pos.x, hz.c.z - p.pos.z) < 5)) {
+        this.autoBand = band; w.checkpoint.set(p.pos.x, p.pos.y + 0.3, p.pos.z); this.ev.msg('Checkpoint saved', 1.4); this.audio.sfx('bell');
+      }
+    }
     if (p.dead && p.deadT <= 0) {
       p.lives--; this.lives = p.lives; this.levelDeaths++;
       if (p.lives <= 0) { this.gameOver(); return; }
@@ -375,7 +405,10 @@ export class Game {
       w.resetBoulder();
       w.boss?.reset(w);
       p.tailsVisible();
-      this.ev.msg(`Lives left: ${p.lives}`, 1.5);
+      const WHY: Record<string, string> = { fall: 'You fell', crush: 'Crushed by the snowball', fire: 'Melted by fire', enemy: 'Caught by an enemy', spike: 'Hit by ice spikes', piston: 'Squashed by a piston', hit: 'Ouch' };
+      let note = '';
+      if ((this.save.settings.difficulty === 0 && this.levelDeaths >= 3) || this.levelDeaths >= 6) { p.shield = true; note = '  Here is a shield, you can do it!'; }
+      this.ev.msg(`${WHY[p.deathWhy] ?? 'Ouch'}. Lives left: ${p.lives}.${note}`, 2.6);
     }
     p.lives = this.lives;
   }
@@ -411,6 +444,7 @@ export class Game {
 
   updateHud() {
     const p = this.player, h = this.hud, w = this.world;
+    this.guide.updateMarker();
     const playing = this.state === 'level' || this.state === 'hub' || this.state === 'pause';
     const inLevel = this.levelId !== 'hub';
     for (const el of [h.lights, h.lives, h.hat, h.level, h.stars]) el.style.visibility = playing ? 'visible' : 'hidden';

@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1 - Release polish
+
+- Guided tutorial in the plaza: move, jump, double jump, spin, roll and ground pound, each step waits for the player to do it. Skippable (T or the Skip button), replayable from the pause menu.
+- First-meeting tips for every enemy type, hazard, crate type, spring, crumbling ice, the boulder, gifts and the golden star. Each shows once and is remembered.
+- Objective marker: a floating label and edge arrow to the next portal or the finish gate, with distance. Can be switched off in Settings.
+- Pause screen lists the goal, time, deaths, lights, crates, gifts and the golden star, plus how the boss opens.
+- Death messages say why you died (fell, melted, crushed, caught, spikes, piston).
+- Automatic checkpoints every quarter of a level on solid ground. After repeated deaths (3 on Easy, 6 otherwise) you get a free shield on respawn.
+- Level-complete screen shows a 3-star rating and hints about missed gifts, the golden star and crates.
+- Loading screen while the game starts, and friendly error screens if startup fails or the graphics driver drops the game.
+
 ## v2.0 - Sprite polish
 
 - Sir Flurry: wind-packed snow lumps and pressed seams, carrot ridges, scarf knot with striped, fringed tails, lashes, freckles, boot soles, hat buckle, felt fuzz and extra holly.

@@ -61,7 +61,7 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
       if (p.rolling) { w.killEnemy(e); continue; }
       const above = p.vel.y < 0 && p.pos.y > e.pos.y + e.h * 0.55;
       if (above) { w.killEnemy(e); p.vel.y = p.jumpHeld ? 14 : 11; p.ground = null; p.jumps = 1; continue; }
-      if (e.state !== 'stunned') p.hurt(e.pos);
+      if (e.state !== 'stunned') p.hurt(e.pos, 'enemy');
     }
   }
 
@@ -77,7 +77,7 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
   for (const h of w.hazards) {
     if (p.pos.x + p.hx > h.min.x && p.pos.x - p.hx < h.max.x && p.pos.y + p.h > h.min.y && p.pos.y < h.max.y && p.pos.z + p.hx > h.min.z && p.pos.z - p.hx < h.max.z) {
       if (h.kind === 'fire') { p.heat(dt); if (Math.random() < 0.3) w.particles.burst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x9fd4ff, 1, 1, 2); }
-      else p.hurt(h.c);
+      else p.hurt(h.c, h.kind);
     }
   }
 

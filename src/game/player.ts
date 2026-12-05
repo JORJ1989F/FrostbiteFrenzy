@@ -130,7 +130,8 @@ export class Player {
   }
   addLife() { this.lives++; this.ev.sfx('life'); this.ev.msg('1UP!', 1.5); }
 
-  hurt(from: V3 | null): boolean {
+  deathWhy = '';
+  hurt(from: V3 | null, cause = 'hit'): boolean {
     if (this.dead || this.inv > 0) return false;
     this.ev.shake(0.4); this.ev.sfx('hit'); this.ev.flash('rgba(255,40,40,0.45)'); this.pounding = false;
     if (this.shield) { this.shield = false; this.inv = 1.2; this.ev.msg('Shield broken!', 1); return true; }
@@ -143,11 +144,12 @@ export class Player {
       this.vel.set(k.x, 8, k.z); this.ground = null;
       return true;
     }
-    this.die('hit');
+    this.die(cause);
     return true;
   }
-  die(_why: string) {
+  die(why: string) {
     if (this.dead) return;
+    this.deathWhy = why;
     this.dead = true; this.deadT = 1.1;
     this.ev.sfx('die'); this.ev.shake(0.5);
     this.world.particles.burst(this.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffffff, 28, 6, 5);
@@ -157,7 +159,7 @@ export class Player {
   heal() { this.melt = 0; this.hat = true; this.world.clearHats(); this.ev.sfx('cocoa'); this.ev.msg('Hot cocoa! Fully warmed up', 1.6); }
   heat(dt: number) {
     this.melt = Math.min(1, this.melt + dt * 0.55 * this.heatMul);
-    if (this.melt >= 1) { this.melt = 0.5; this.hurt(null); }
+    if (this.melt >= 1) { this.melt = 0.5; this.hurt(null, 'fire'); }
   }
 
   update(dt: number, inp: Input) {
