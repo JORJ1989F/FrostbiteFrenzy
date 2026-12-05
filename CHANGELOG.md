@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.8 - Unlock all and clay button
+
+- Settings: UNLOCK ALL opens the boss portal and every scarf.
+- CLAY button on the play screen (and the C key) toggles Claymation mode.
+
 ## v2.7 - Breathers
 
 - Each auto-checkpoint is now a rest point: it restores your hat and warms you up.

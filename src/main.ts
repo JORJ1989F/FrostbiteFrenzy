@@ -5,7 +5,7 @@ import { AudioEngine } from './engine/audio';
 import { World } from './game/world';
 import { Player } from './game/player';
 import { interact } from './game/interact';
-import { buildHub, HubStatus } from './levels/hub';
+import { buildHub, hubFlags, HubStatus } from './levels/hub';
 import { buildCandy } from './levels/candy';
 import { buildChimney } from './levels/chimney';
 import { buildFactory } from './levels/factory';
@@ -18,14 +18,14 @@ import { Q, TIERS, setQuality, tierIndex } from './engine/quality';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; qHigh?: boolean; shake: boolean; stopMotion: boolean; clay: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; qHigh?: boolean; shake: boolean; stopMotion: boolean; clay: boolean; unlockAll: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
 interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[]; scarf?: number }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
 import { IS_TOUCH, TouchControls } from './engine/touch';
 import { Guide } from './game/guide';
-const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 3, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, clay: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 3, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, stopMotion: false, clay: false, unlockAll: false, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
 const SCARVES: { name: string; color: number; need: string | null; hint: string }[] = [
   { name: 'Candy red', color: 0xffffff, need: null, hint: '' },
@@ -119,6 +119,7 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'KeyF') { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); }
+      if (e.code === 'KeyC' && !e.repeat) this.toggleClay();
       if (e.code === 'KeyM') { const m = this.audio.toggleMute(); this.ev.msg(m ? 'Sound muted' : 'Sound on', 1.2); }
       if (e.code === 'F3') { e.preventDefault(); this.save.settings.fps = !this.save.settings.fps; this.applySettings(); this.persist(); }
     });
@@ -143,16 +144,20 @@ export class Game {
     this.loadWorld('hub');
     this.openTitle();
     const unlock = () => { this.audio.unlock(); this.audio.ambience(this.levelId !== 'factory'); this.audio.fire(this.levelId === 'hub'); };
+    document.getElementById('claybtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleClay(); });
     addEventListener('keydown', unlock); addEventListener('pointerdown', unlock); addEventListener('touchend', unlock, { passive: true }); addEventListener('click', unlock);
     requestAnimationFrame((t) => { this.frame(t); (window as unknown as { __booted: boolean }).__booted = true; const l = document.getElementById('loading'); if (l) l.style.display = 'none'; });
   }
 
-  unlockedScarves() { return SCARVES.map((s) => !s.need || !!this.save.levels[s.need]?.done); }
+  toggleClay() { const s = this.save.settings; s.clay = !s.clay; this.applySettings(); this.persist(); this.ev.msg(`Claymation ${s.clay ? 'ON' : 'OFF'}`, 1.4); this.audio.sfx('menu'); }
+  unlockedScarves() { return SCARVES.map((s) => this.save.settings.unlockAll || !s.need || !!this.save.levels[s.need]?.done); }
   applyScarf() { const u = this.unlockedScarves(); let i = this.save.scarf ?? 0; if (!u[i]) i = 0; this.save.scarf = i; this.player.setScarf(SCARVES[i].color); }
   applySettings() {
     const s = this.save.settings;
     if (s.quality !== tierIndex) { setQuality(s.quality); this.rend.applyQuality(); this.world?.applyQuality(); this.ev.msg(`Graphics: ${Q.name}. Scenery density applies next time you enter a level; texture detail after a reload.`, 4); }
     this.rend.setStyle(s.style);
+    hubFlags.unlockAll = !!s.unlockAll; if (s.unlockAll && this.world) for (const pt of this.world.portals) pt.locked = false;
+    document.getElementById('claybtn')?.classList.toggle('on', !!s.clay);
     gfx.stopMotion = !!(s.stopMotion || s.clay); gfx.uClay.value = s.clay && s.style === 'hd' ? 1 : 0; this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
     this.hud.scan.style.display = s.scanlines ? 'block' : 'none';
     this.hud.fps.style.display = s.fps ? 'block' : 'none';
@@ -290,6 +295,7 @@ export class Game {
       { label: () => `VOLUME: ${Math.round(s.volume * 100)}%`, adj: (d) => { s.volume = Math.max(0, Math.min(1, +(s.volume + d * 0.1).toFixed(2))); set(); }, act: () => { s.volume = s.volume >= 1 ? 0 : Math.min(1, s.volume + 0.2); set(); } },
       { label: () => `GRAPHICS: ${TIERS[s.quality].name}  -  ${TIERS[s.quality].blurry}`, act: () => { s.quality = (s.quality + 1) % TIERS.length; set(); }, adj: (d) => { s.quality = (s.quality + d + TIERS.length) % TIERS.length; set(); } },
       { label: () => `VISUAL STYLE: ${s.style === 'hd' ? 'HD' : 'RETRO PS1'}`, act: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); }, adj: () => { s.style = s.style === 'hd' ? 'ps1' : 'hd'; set(); } },
+      { label: () => `UNLOCK ALL: ${s.unlockAll ? 'ON' : 'OFF'}`, act: () => { s.unlockAll = !s.unlockAll; set(); this.ev.msg(s.unlockAll ? 'All levels, boss and scarves unlocked' : 'Unlock all off', 2); }, adj: () => { s.unlockAll = !s.unlockAll; set(); } },
       { label: () => `CLAYMATION MODE: ${s.clay ? 'ON' : 'OFF'}`, act: () => { s.clay = !s.clay; set(); }, adj: () => { s.clay = !s.clay; set(); } },
       { label: () => `STOP-MOTION: ${s.stopMotion ? 'ON' : 'OFF'}`, act: () => { s.stopMotion = !s.stopMotion; set(); }, adj: () => { s.stopMotion = !s.stopMotion; set(); } },
       { label: () => `RETRO: VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },

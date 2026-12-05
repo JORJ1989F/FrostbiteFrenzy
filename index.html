@@ -21,6 +21,9 @@
   #overlay p{margin:2px;font-size:18px}
   #boss{position:fixed;left:0;right:0;top:44px;text-align:center;font-size:18px;text-shadow:2px 2px 0 #000;pointer-events:none;letter-spacing:2px}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+  #claybtn{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(96px + env(safe-area-inset-top));z-index:4;font:700 12px -apple-system,system-ui,sans-serif;letter-spacing:.5px;color:#fff;background:rgba(28,28,30,.72);border:1px solid rgba(255,255,255,.3);padding:8px 12px;cursor:pointer;touch-action:none}
+  @media (pointer:coarse){#claybtn{top:calc(152px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right))}}
+  #claybtn.on{background:#ff9f0a;color:#1c1c1e;border-color:#ff9f0a}
   #side{position:fixed;right:16px;top:10px;width:190px;font-size:14px;text-shadow:2px 2px 0 #000;pointer-events:none;text-align:right}
   .bar{height:8px;background:rgba(0,0,0,.5);border:1px solid #fff;margin:4px 0}
   .bar i{display:block;height:100%;width:0;background:#7fd2f5}
@@ -175,6 +178,7 @@
 <div id="side"><div id="h-time"></div><div id="h-coll"></div><div class="bar"><i id="b-melt"></i></div><div class="bar"><i id="b-prog"></i></div></div>
 <div id="vignette"></div><div id="scan"></div><div id="flash"></div><div id="card"></div><div id="hint"></div><div id="fps"></div>
 <div id="boss"></div>
+<button id="claybtn" type="button">CLAY (C)</button>
 <div id="msg"></div>
 <div id="fade"></div>
 <div id="overlay"></div>

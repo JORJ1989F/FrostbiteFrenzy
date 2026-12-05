@@ -4,6 +4,7 @@ import { mat, glow, flat } from '../engine/materials';
 import { tree, cane, present, house, lamp, sprite, lightString, backdrop, snowman, mound, ground } from '../game/decor';
 import { IS_TOUCH as T } from '../engine/touch';
 
+export const hubFlags = { unlockAll: false };
 export interface HubStatus { [id: string]: { done: boolean; pct: number; star: boolean; best?: number } }
 
 export function buildHub(w: World, st: HubStatus) {
@@ -61,7 +62,7 @@ export function buildHub(w: World, st: HubStatus) {
     { id: 'factory', name: 'Toy Factory Frenzy', x: 12, z: -13 },
     { id: 'boss', name: 'The Frost Baron', x: 0, z: -6, y: 1.4 },
   ];
-  const cleared = ['candy', 'chimney', 'factory'].every((k) => st[k]?.done);
+  const cleared = hubFlags.unlockAll || ['candy', 'chimney', 'factory'].every((k) => st[k]?.done);
   for (const d of defs) {
     const locked = d.id === 'boss' && !cleared;
     const y = d.y ?? 0;
