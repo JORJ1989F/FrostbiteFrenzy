@@ -6,9 +6,9 @@ export function buildChimney(w: World) {
   w.setMeta({
     id: 'chimney', name: 'Chimney Chase', music: 'chase', fog: 0x2b1b52, fogNear: 25, fogFar: 110,
     skyTop: 0x120a33, skyBot: 0xd9577a, aurora: [0xffd23f, 0xff5a8a], spawn: new THREE.Vector3(0, 0.3, 4), killY: -12,
-    zones: [{ x0: -80, x1: 80, z0: -80, z1: 400, mode: 'chase' }],
+    zones: [{ x0: -80, x1: 80, z0: -80, z1: 400, mode: 'chase' }], snow: 800,
   });
-  const chim = (x: number, top: number, z: number) => w.plat(x, top + 1.6, z, 1.7, 1.7, 'brick', { h: 1.6 });
+  const chim = (x: number, top: number, z: number) => { w.emitter(x, top + 2.0, z, 0x9a9ab0, 2.5); return w.plat(x, top + 1.6, z, 1.7, 1.7, 'brick', { h: 1.6 }); };
 
   w.plat(0, 0, -10, 10, 12, 'roof');
   w.plat(0, 0, 4, 10, 16, 'roof');
@@ -21,11 +21,13 @@ export function buildChimney(w: World) {
   // roof 4 (up)
   w.plat(0, 1.5, 45, 8, 10, 'roof'); w.hazard('fire', -2.5, 1.5, 45, 2.5, 1.4, 2.5); chim(2.7, 1.5, 45); w.lightLine(0, 2.6, 41, 0, 2.6, 49, 4);
   // roof 5 + checkpoint
-  w.plat(0, 1.5, 58, 8, 10, 'roof'); w.crate(0, 1.5, 58, 'check'); w.crate(-3, 1.5, 61, 'orn');
+  w.plat(0, 1.5, 58, 8, 10, 'roof'); w.crate(0, 1.5, 58, 'check'); w.cocoa(2.5, 1.5, 55);
+  w.spring(-3.5, 3, 118); w.lightLine(-3.5, 8, 118, -3.5, 11, 118, 3);
+  w.lightLine(0, 4.2, 176, 0, 4.2, 187, 6); w.lightLine(0, 4, 20, 0, 4, 28, 4); w.crate(-3, 1.5, 61, 'orn');
   // roof 6
   w.plat(0, 3, 71, 8, 10, 'roof'); w.enemy('ginger', 0, 3, 71, { axis: 'x', range: 2.8 }); w.gift(3, 3, 74);
   // chimney tops
-  [[0, 80.5], [2, 86], [-2, 91.5], [0, 97]].forEach(([x, z]) => { w.plat(x, 3, z, 3, 3, 'brick'); w.light(x, 4.4, z); });
+  [[0, 80.5], [2, 86], [-2, 91.5], [0, 97]].forEach(([x, z], i) => { w.plat(x, 3, z, 3, 3, 'brick', { crumble: i >= 1 }); w.light(x, 4.4, z); });
   // big roof
   w.plat(0, 3, 110, 12, 18, 'roof');
   w.crate(0, 3, 104, 'check'); w.crate(-3, 3, 108, 'orn'); w.crate(3, 3, 108, 'orn'); w.crate(0, 3, 113, 'boom');

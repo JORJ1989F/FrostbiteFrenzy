@@ -103,3 +103,31 @@ export function ground(scene: THREE.Scene, y: number, cx = 0, cz = 0, texName = 
   m.rotation.x = -Math.PI / 2; m.position.set(cx, y, cz); scene.add(m);
   return m;
 }
+
+export function snowman(scene: THREE.Scene, x: number, y: number, z: number, s = 1, rot = 0) {
+  const g = new THREE.Group();
+  const sn = mat('snow');
+  const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.6, 7, 5), sn); b1.position.y = 0.6;
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 7, 5), sn); b2.position.y = 1.35;
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 5), sn); h.position.y = 1.9;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 4), flat(0xff7a1a)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.9, 0.42);
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.28, 0.45, 7), flat(0x1b1b22)); hat.position.y = 2.3;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.09, 4, 7), mat('mint')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.62;
+  g.add(b1, b2, h, nose, hat, scarf);
+  g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = rot; scene.add(g);
+  return g;
+}
+export function mound(scene: THREE.Scene, x: number, y: number, z: number, sx = 3, sy = 1, sz = 3) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), mat('snow'));
+  m.scale.set(sx, sy, sz); m.position.set(x, y - sy * 0.35, z); scene.add(m); return m;
+}
+export function gumdrop(scene: THREE.Scene, x: number, y: number, z: number, color: number, s = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2), flat(color));
+  m.scale.setScalar(s); m.position.set(x, y, z); scene.add(m); return m;
+}
+export function lollipop(scene: THREE.Scene, x: number, y: number, z: number, h = 4, kind = 'candy') {
+  const g = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h, 5), flat(0xf4f4f4)); stick.position.y = h / 2; g.add(stick);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.25, 10), mat(kind)); disc.rotation.x = Math.PI / 2; disc.position.y = h + 0.8; g.add(disc);
+  g.position.set(x, y, z); scene.add(g); return g;
+}

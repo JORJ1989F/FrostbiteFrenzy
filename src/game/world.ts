@@ -12,11 +12,12 @@ const SIDE: Record<Kind, string> = { snow: 'snowside', ice: 'ice', candy: 'candy
 const CRATE_TEX = { orn: 'crate_orn', boom: 'crate_boom', check: 'crate_check', shield: 'crate_shield', life: 'crate_life' } as const;
 const LIGHT_COLORS = [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0];
 
-export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number }
+export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat' | 'cocoa'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number }
 export interface Enemy {
   kind: 'ginger' | 'nut' | 'wind'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
   min: number; max: number; zmin: number; zmax: number; speed: number;
   state: 'patrol' | 'chase' | 'stunned' | 'dead'; t: number; r: number; h: number; face: number;
+  dying?: number; shadow?: THREE.Mesh;
 }
 export interface Hazard { kind: 'fire' | 'spike' | 'piston'; c: V3; s: V3; min: V3; max: V3; base: V3; d: V3; mesh: THREE.Object3D; move?: Move }
 export interface Portal { id: string; pos: V3; mesh: THREE.Group; label: THREE.Sprite; locked: boolean }
@@ -43,6 +44,16 @@ export class World {
   totalLights = 0; totalCrates = 0; totalGifts = 0;
   lights = 0; crates = 0; gifts = 0; star = false; hasStar = false;
   private lightMeshGeo = new THREE.BoxGeometry(0.34, 0.34, 0.34);
+  // v2 systems
+  difficulty = 1;
+  combo = 0; comboT = 0;
+  lightStreak = 0; lastLightT = -9;
+  popups: { sp: THREE.Sprite; t: number }[] = [];
+  springs: { pos: V3; mesh: THREE.Group; power: number; anim: number }[] = [];
+  bells: { mesh: THREE.Group; solid: Solid; swing: number }[] = [];
+  spinners: { obj: THREE.Object3D; ax: 'x' | 'y' | 'z'; sp: number }[] = [];
+  emitters: { pos: V3; color: number; rate: number; acc: number }[] = [];
+  private haloTex: Record<number, THREE.SpriteMaterial> = {};
 
   constructor(public ev: Events) {
     this.particles = new Particles(this.scene);
@@ -55,6 +66,7 @@ export class World {
   // ---------- setup helpers ----------
   setMeta(m: LevelMeta) {
     this.meta = m;
+    this.particles.setSnow(m.snow ?? 400);
     this.scene.fog = new THREE.Fog(m.fog, m.fogNear, m.fogFar);
     this.scene.background = new THREE.Color(m.fog);
     this.checkpoint.copy(m.spawn);
@@ -105,7 +117,7 @@ export class World {
   }
 
   /** platform whose TOP surface is at topY. */
-  plat(x: number, topY: number, z: number, w: number, d: number, kind: Kind = 'snow', o: { h?: number; move?: MoveSpec; conv?: [number, number] } = {}): Solid {
+  plat(x: number, topY: number, z: number, w: number, d: number, kind: Kind = 'snow', o: { h?: number; move?: MoveSpec; conv?: [number, number]; crumble?: boolean } = {}): Solid {
     const h = o.h ?? 1;
     const geo = boxGeo(w, h, d);
     let materials: THREE.Material[];
@@ -126,6 +138,7 @@ export class World {
     const s: Solid = {
       kind, c, s: new THREE.Vector3(w, h, d), min: new THREE.Vector3(), max: new THREE.Vector3(), base: c.clone(), d: new THREE.Vector3(), mesh, conv: o.conv, scroll,
     };
+    if (o.crumble) s.crumble = { phase: 'idle', t: 0 };
     if (o.move) s.move = { axis: o.move.axis === 'x' ? 0 : o.move.axis === 'y' ? 1 : 2, amp: o.move.amp ?? 3, speed: o.move.speed ?? 1, phase: o.move.phase ?? 0 };
     this.updateBounds(s);
     this.solids.push(s);
@@ -144,6 +157,13 @@ export class World {
     const st: CrateState = { type, fuse: -1, broken: false, active: false };
     const s: Solid = { kind: 'crate', c, s: new THREE.Vector3(size, size, size), min: new THREE.Vector3(), max: new THREE.Vector3(), base: c.clone(), d: new THREE.Vector3(), mesh: m, crate: st };
     this.updateBounds(s); this.solids.push(s);
+    if (type === 'check') {
+      const bell = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.5, 6), glow(0xffd23f)); body.position.y = -0.25; bell.add(body);
+      const clap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), glow(0xffffff)); clap.position.y = -0.55; bell.add(clap);
+      bell.position.set(x, y + size + 0.9, z); this.scene.add(bell);
+      this.bells.push({ mesh: bell, solid: s, swing: 0.1 });
+    }
     if (type === 'orn') { this.totalCrates++; this.totalLights += 5; }
     else if (type !== 'check') this.totalCrates++;
     return s;
@@ -153,6 +173,17 @@ export class World {
     const i = this.collects.length;
     const m = new THREE.Mesh(this.lightMeshGeo, glow(LIGHT_COLORS[i % 5]));
     m.position.set(x, y, z); this.scene.add(m);
+    const col = LIGHT_COLORS[i % 5];
+    let hm = this.haloTex[col];
+    if (!hm) {
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const g = c.getContext('2d')!; const gr = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+      const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter;
+      hm = new THREE.SpriteMaterial({ map: t, color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      this.haloTex[col] = hm;
+    }
+    const halo = new THREE.Sprite(hm); halo.scale.setScalar(1.6); m.add(halo);
     this.collects.push({ kind: 'light', mesh: m, pos: new THREE.Vector3(x, y, z), taken: false, age: 0, bob: i * 0.7 });
     this.totalLights++;
   }
@@ -162,6 +193,7 @@ export class World {
   gift(x: number, y: number, z: number) {
     const g = new THREE.Group();
     const b = new THREE.Mesh(boxGeo(0.9, 0.9, 0.9), mat('gift')); g.add(b);
+    for (const sx of [-0.18, 0.18]) { const bow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.2), glow(0xffd23f)); bow.position.set(sx, 0.55, 0); bow.rotation.z = sx * 3; g.add(bow); }
     g.position.set(x, y + 0.6, z); this.scene.add(g);
     this.collects.push({ kind: 'gift', mesh: g, pos: g.position.clone(), taken: false, age: 0, bob: x + z });
     this.totalGifts++;
@@ -201,11 +233,12 @@ export class World {
       speed = 2.4; r = 0.55; h = 1.7;
     }
     g.position.set(x, y, z); this.scene.add(g);
+    const shadow = this.makeShadow(r * 1.1); shadow.position.set(x, y + 0.03, z);
     const axis = o.axis ?? 'x', range = o.range ?? 3, zr = o.zrange ?? range;
     this.enemies.push({
       kind, mesh: g, pos: g.position, dir: 1, axis,
       min: (axis === 'x' ? x : z) - range, max: (axis === 'x' ? x : z) + range,
-      zmin: z - zr, zmax: z + zr, speed, state: 'patrol', t: 0, r, h, face: 0,
+      zmin: z - zr, zmax: z + zr, speed, state: 'patrol', t: 0, r, h, face: 0, shadow,
     });
   }
 
@@ -279,6 +312,7 @@ export class World {
         s.mesh.position.copy(s.c);
         this.updateBounds(s);
       }
+      if (s.crumble) this.updateCrumble(s, dt);
       if (s.scroll && s.conv) { s.scroll.offset.x -= s.conv[0] * dt * 0.1; s.scroll.offset.y += s.conv[1] * dt * 0.1; }
       if (s.crate && s.crate.fuse >= 0 && !s.crate.broken) {
         s.crate.fuse -= dt;
@@ -308,15 +342,17 @@ export class World {
       else {
         c.mesh.rotation.y = t * 2.5 + c.bob;
         c.mesh.position.y = c.pos.y + Math.sin(t * 3 + c.bob) * 0.12;
+        if (c.kind === 'light') c.mesh.scale.setScalar(1 + Math.sin(t * 6 + c.bob * 3) * 0.14);
       }
     }
     this.updateEnemies(dt);
+    this.updateExtras(dt);
     if (this.goal) { const sp = this.goal.mesh.getObjectByName('spin'); if (sp) sp.rotation.y = t * 2; }
     for (const p of this.portals) { p.mesh.rotation.y = Math.sin(t * 0.8) * 0.15; const r = p.mesh.getObjectByName('ring'); if (r) r.rotation.z = t * (p.locked ? 0.3 : 1.5); }
     if (this.boulder) this.updateBoulder(dt);
     if (this.boss) this.boss.update(dt, this);
     for (let i = 0; i < this.aurora.length; i++) {
-      const tx = (this.aurora[i].material as THREE.MeshBasicMaterial).map!; tx.offset.x = t * 0.01 * (i + 1);
+      const am = this.aurora[i].material as THREE.MeshBasicMaterial; am.map!.offset.x = t * 0.01 * (i + 1); am.opacity = 0.7 + Math.sin(t * 0.6 + i * 2) * 0.3;
     }
   }
 
@@ -331,7 +367,8 @@ export class World {
     const p = this.player;
     if (!p.dead && this.meta.id === 'chimney') {
       const prog = THREE.MathUtils.clamp((p.pos.z - b.startZ) / (b.endZ - b.startZ), 0, 1);
-      b.speed = THREE.MathUtils.lerp(b.v0, b.v1, prog);
+      b.speed = THREE.MathUtils.lerp(b.v0, b.v1, prog) * (this.difficulty === 2 ? 1.12 : this.difficulty === 0 ? 0.9 : 1);
+      this.ev.tempo(1 + THREE.MathUtils.clamp((14 - (p.pos.z - b.z)) / 14, 0, 1) * 0.3);
       b.z += b.speed * dt;
       b.x += (p.pos.x - b.x) * Math.min(1, dt * 1.5);
       b.mesh.position.set(b.x, b.r - 0.5, b.z);
@@ -352,7 +389,7 @@ export class World {
     v.y -= 28 * dt;
     c.pos.addScaledVector(v, dt);
     for (const s of this.solids) {
-      if (s.crate?.broken) continue;
+      if (s.crate?.broken || s.off) continue;
       if (c.pos.x > s.min.x && c.pos.x < s.max.x && c.pos.z > s.min.z && c.pos.z < s.max.z && c.pos.y < s.max.y + 0.1 && c.pos.y > s.max.y - 0.7 && v.y < 0) {
         c.pos.y = s.max.y + 0.1; v.y *= -0.45; v.x *= 0.7; v.z *= 0.7;
         if (Math.abs(v.y) < 1) v.set(0, 0, 0);
@@ -360,6 +397,7 @@ export class World {
     }
     c.mesh.position.copy(c.pos);
     c.mesh.rotation.y += dt * 6;
+    if (v.lengthSq() > 4 && Math.random() < 0.35) this.particles.burst(c.pos, 0xffffff, 1, 0.5, 0.5);
     if (c.pos.y < this.meta.killY) { c.taken = true; this.scene.remove(c.mesh); }
   }
   dropHat(from: V3) {
@@ -376,7 +414,15 @@ export class World {
   private updateEnemies(dt: number) {
     const p = this.player;
     for (const e of this.enemies) {
+      if (e.dying !== undefined && e.dying > 0) {
+        e.dying -= dt;
+        const k = Math.max(0.05, e.dying / 0.25);
+        e.mesh.scale.set(1 + (1 - k) * 0.8, k, 1 + (1 - k) * 0.8);
+        if (e.dying <= 0) this.scene.remove(e.mesh);
+        continue;
+      }
       if (e.state === 'dead') continue;
+      if (e.shadow) { const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.6); e.shadow.position.set(e.pos.x, gh + 0.04, e.pos.z); }
       e.t += dt;
       if (e.state === 'stunned') {
         if (e.t > 1.6) { e.state = 'patrol'; e.t = 0; }
@@ -411,9 +457,10 @@ export class World {
   }
 
   killEnemy(e: Enemy) {
-    e.state = 'dead';
+    e.state = 'dead'; e.dying = 0.25;
+    if (e.shadow) this.scene.remove(e.shadow);
+    this.registerHit(e.pos.clone().add(new THREE.Vector3(0, 1.5, 0)));
     this.particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), e.kind === 'ginger' ? 0xb56a2c : e.kind === 'nut' ? 0xc4202f : 0xffcc1a, 16, 5, 3);
-    this.scene.remove(e.mesh);
     this.ev.sfx('stomp');
   }
 
@@ -425,7 +472,8 @@ export class World {
     this.crates++;
     this.particles.burst(s.c, 0xc4202f, 12, 4, 3); this.particles.burst(s.c, 0xffd23f, 8, 3, 4);
     this.ev.sfx('crate');
-    if (c.type === 'orn') { this.addLights(5); }
+    this.registerHit(s.c);
+    if (c.type === 'orn') { this.addLights(5); this.popup(s.c, '+5', '#ffd23f'); }
     else if (c.type === 'shield') { this.player.shield = true; this.ev.sfx('shield'); this.ev.msg('Candy cane shield!'); }
     else if (c.type === 'life') { this.player.addLife(); }
     else if (c.type === 'boom' && by === 'player') { this.explode(s, true); }
@@ -456,6 +504,8 @@ export class World {
     this.checkpoint.set(s.c.x, s.max.y + 0.3, s.c.z);
     this.ev.sfx('bell'); this.ev.msg('Checkpoint!', 1.4);
     this.particles.burst(s.c, 0x34c759, 14, 4, 4);
+    const bl = this.bells.find((b) => b.solid === s); if (bl) bl.swing = 1;
+    if (this.difficulty === 0 && !this.player.shield) { this.player.shield = true; this.ev.msg('Checkpoint! Easy mode shield', 1.6); }
     this.resetBoulderRef();
   }
   private resetBoulderRef() { /* boulder keeps position on checkpoint; only respawn resets it */ }
@@ -465,7 +515,7 @@ export class World {
     const hx = p.hx, h = p.h;
     const pos = p.pos;
     const hit = (s: Solid) =>
-      !(s.crate?.broken) &&
+      !(s.crate?.broken) && !s.off &&
       pos.x + hx > s.min.x && pos.x - hx < s.max.x &&
       pos.y + h > s.min.y && pos.y < s.max.y &&
       pos.z + hx > s.min.z && pos.z - hx < s.max.z;
@@ -477,7 +527,7 @@ export class World {
       pos.x += dx;
       for (const s of this.solids) if (hit(s)) {
         if (crush(s)) continue;
-        if (pos.y + 0.32 >= s.max.y && p.vel.y <= 0) { pos.y = s.max.y; continue; }
+        if (pos.y + (p.vel.y > 0 ? 0.7 : 0.32) >= s.max.y) { pos.y = s.max.y; continue; }
         pos.x = dx > 0 ? s.min.x - hx - 0.001 : s.max.x + hx + 0.001; p.vel.x = 0;
       }
     }
@@ -485,7 +535,7 @@ export class World {
       pos.z += dz;
       for (const s of this.solids) if (hit(s)) {
         if (crush(s)) continue;
-        if (pos.y + 0.32 >= s.max.y && p.vel.y <= 0) { pos.y = s.max.y; continue; }
+        if (pos.y + (p.vel.y > 0 ? 0.7 : 0.32) >= s.max.y) { pos.y = s.max.y; continue; }
         pos.z = dz > 0 ? s.min.z - hx - 0.001 : s.max.z + hx + 0.001; p.vel.z = 0;
       }
     }
@@ -502,7 +552,7 @@ export class World {
     // standing probe: keep grounded when resting exactly on a surface
     if (!p.ground && dy < 0.001) {
       for (const s of this.solids) {
-        if (s.crate?.broken) continue;
+        if (s.crate?.broken || s.off) continue;
         if (pos.x + hx > s.min.x && pos.x - hx < s.max.x && pos.z + hx > s.min.z && pos.z - hx < s.max.z && Math.abs(pos.y - s.max.y) < 0.02) { p.ground = s; break; }
       }
     }
@@ -510,8 +560,112 @@ export class World {
   private crateStomp(s: Solid, p: Player) {
     const c = s.crate!;
     if (c.type === 'check') { this.activateCheckpoint(s); return; }
-    if (c.type === 'boom') { this.armBoom(s); p.vel.y = 10; p.ground = null; this.ev.sfx('stomp'); return; }
+    if (c.type === 'boom') { this.armBoom(s); p.vel.y = p.jumpHeld ? 13 : 10; p.ground = null; this.ev.sfx('stomp'); return; }
     this.breakCrate(s);
-    p.vel.y = 9; p.ground = null; // bounce off a broken crate
+    p.vel.y = p.jumpHeld ? 13.5 : 9; p.ground = null; // bounce off a broken crate; hold jump for more height
+  }
+
+  // ---------- v2 helpers ----------
+  makeShadow(r: number) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 10), new THREE.MeshBasicMaterial({ color: 0x000010, transparent: true, opacity: 0.38, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    this.scene.add(m);
+    return m;
+  }
+  groundHeightAt(x: number, z: number, y: number): number {
+    let best = -9999;
+    for (const s of this.solids) {
+      if (s.off || s.crate?.broken) continue;
+      if (x > s.min.x && x < s.max.x && z > s.min.z && z < s.max.z && s.max.y <= y + 0.5 && s.max.y > best) best = s.max.y;
+    }
+    return best;
+  }
+  popup(pos: V3, text: string, color = '#ffffff') {
+    const sp = sprite(text, color, 3.4);
+    sp.position.copy(pos).add(new THREE.Vector3(0, 1.4, 0));
+    this.scene.add(sp);
+    this.popups.push({ sp, t: 0 });
+  }
+  registerHit(pos: V3) {
+    this.combo++; this.comboT = 2.5;
+    if (this.combo >= 3) {
+      const b = this.combo - 2;
+      this.addLights(b);
+      this.popup(pos, `COMBO x${this.combo} +${b}`, '#ffd23f');
+      this.ev.sfx('combo', this.combo);
+    }
+  }
+  spring(x: number, y: number, z: number, power = 18) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.25, 8), mat('metal')); base.position.y = 0.12; g.add(base);
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 6), flat(0xc0c8d8)); coil.name = 'coil'; coil.position.y = 0.4; g.add(coil);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.14, 8), mat('candy')); top.name = 'top'; top.position.y = 0.65; g.add(top);
+    g.position.set(x, y, z); this.scene.add(g);
+    this.springs.push({ pos: new THREE.Vector3(x, y, z), mesh: g, power, anim: 0 });
+  }
+  cocoa(x: number, y: number, z: number) {
+    const g = new THREE.Group();
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.55, 8), flat(0xf4f4f4)); g.add(mug);
+    const choc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 8), flat(0x5a2f16)); choc.position.y = 0.26; g.add(choc);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 4, 8), flat(0xf4f4f4)); handle.position.x = 0.38; g.add(handle);
+    const marsh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), glow(0xffffff)); marsh.position.set(0, 0.36, 0); g.add(marsh);
+    g.position.set(x, y + 0.9, z); this.scene.add(g);
+    this.collects.push({ kind: 'cocoa', mesh: g, pos: g.position.clone(), taken: false, age: 0, bob: x + z });
+  }
+  spinner(obj: THREE.Object3D, ax: 'x' | 'y' | 'z', sp: number) { this.spinners.push({ obj, ax, sp }); }
+  emitter(x: number, y: number, z: number, color: number, rate = 3) { this.emitters.push({ pos: new THREE.Vector3(x, y, z), color, rate, acc: Math.random() }); }
+  confetti(pos: V3) {
+    for (const c of [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0]) this.particles.burst(pos.clone().add(new THREE.Vector3(0, 3, 0)), c, 14, 7, 6);
+  }
+  groundPound(p: Player) {
+    this.ev.shake(0.5); this.ev.sfx('pound');
+    this.particles.burst(p.pos, 0xffffff, 22, 7, 1.5);
+    p.poundT = 0.25;
+    for (const s of this.solids) {
+      const c = s.crate;
+      if (!c || c.broken || c.type === 'check') continue;
+      if (Math.hypot(s.c.x - p.pos.x, s.c.z - p.pos.z) < 2.6 && Math.abs(s.c.y - p.pos.y) < 1.8) { if (c.type === 'boom') this.explode(s); else this.breakCrate(s); }
+    }
+    for (const e of this.enemies) {
+      if (e.state === 'dead') continue;
+      if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 2.8 && Math.abs(e.pos.y - p.pos.y) < 2) {
+        if (e.kind === 'nut') { e.state = 'stunned'; e.t = 0; this.ev.sfx('stomp'); } else this.killEnemy(e);
+      }
+    }
+  }
+  private updateCrumble(s: Solid, dt: number) {
+    const c = s.crumble!;
+    if (c.phase === 'idle') { if (this.player.ground === s) { c.phase = 'shake'; c.t = 0; } return; }
+    c.t += dt;
+    if (c.phase === 'shake') {
+      s.mesh.position.x = s.c.x + Math.sin(this.time * 70) * 0.07;
+      if (c.t > 0.55) { c.phase = 'fall'; c.t = 0; this.ev.sfx('crumble'); this.particles.burst(s.c, 0xdfeeff, 12, 3, 1); }
+    } else if (c.phase === 'fall') {
+      const dy = -12 * dt; s.c.y += dy; s.d.y = dy; s.mesh.position.copy(s.c); this.updateBounds(s);
+      if (c.t > 1.2) { c.phase = 'gone'; c.t = 0; s.off = true; s.mesh.visible = false; }
+    } else if (c.t > 3.5 && !(this.player.pos.distanceTo(s.base) < 2)) {
+      s.c.copy(s.base); s.mesh.position.copy(s.c); this.updateBounds(s); s.off = false; s.mesh.visible = true; c.phase = 'idle'; c.t = 0;
+    }
+  }
+  private updateExtras(dt: number) {
+    const t = this.time;
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    for (const sp of this.springs) {
+      if (sp.anim > 0) sp.anim = Math.max(0, sp.anim - dt * 3);
+      const top = sp.mesh.getObjectByName('top'), coil = sp.mesh.getObjectByName('coil');
+      if (top) top.position.y = 0.65 + Math.sin(sp.anim * Math.PI) * 0.35;
+      if (coil) coil.scale.y = 1 + Math.sin(sp.anim * Math.PI) * 0.9;
+    }
+    for (const b of this.bells) { b.mesh.rotation.z = Math.sin(t * 14) * b.swing * 0.6; b.swing = Math.max(0.06, b.swing * Math.exp(-2.5 * dt)); }
+    for (const s of this.spinners) s.obj.rotation[s.ax] += s.sp * dt;
+    for (const e of this.emitters) {
+      e.acc += dt * e.rate;
+      while (e.acc >= 1) { e.acc -= 1; this.particles.burst(e.pos, e.color, 1, 0.5, 1.5); }
+    }
+    for (const p of this.popups) {
+      p.t += dt; p.sp.position.y += dt * 1.7; p.sp.material.opacity = Math.max(0, 1 - p.t / 1.2);
+      if (p.t > 1.2) { this.scene.remove(p.sp); p.sp.material.map?.dispose(); p.sp.material.dispose(); }
+    }
+    this.popups = this.popups.filter((p) => p.t <= 1.2);
   }
 }

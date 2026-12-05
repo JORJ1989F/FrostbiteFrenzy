@@ -10,7 +10,9 @@ export class Particles {
   points: THREE.Points;
   private snow: THREE.Points;
   private snowBase: Float32Array;
-  private readonly S = 400;
+  private readonly S = 800;
+  private snowN = 400;
+  setSnow(n: number) { this.snowN = Math.min(this.S, n); this.snow.geometry.setDrawRange(0, this.snowN); }
 
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < this.n; i++) this.pos[i * 3 + 1] = -9999;
@@ -60,7 +62,7 @@ export class Particles {
 
     const sp = this.snow.geometry.attributes.position as THREE.BufferAttribute;
     const wrap = (v: number, c: number, size: number) => c + ((((v - c + size / 2) % size) + size) % size) - size / 2;
-    for (let i = 0; i < this.S; i++) {
+    for (let i = 0; i < this.snowN; i++) {
       const bx = this.snowBase[i * 3] + Math.sin(t * 0.6 + i) * 0.8;
       const by = this.snowBase[i * 3 + 1] - t * (1.6 + (i % 5) * 0.3);
       const bz = this.snowBase[i * 3 + 2];

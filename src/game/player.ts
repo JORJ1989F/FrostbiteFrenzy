@@ -24,6 +24,8 @@ export class Player {
   lights = 0; lives = 3; lightsTotal = 0;
   lastGroundY = 0;
   spinHit = false;
+  pounding = false; poundT = 0; jumpHeld = false; stepT = 0; trailT = 0; heatMul = 1;
+  private shadow: THREE.Mesh | null = null;
   group = new THREE.Group();
   private body = new THREE.Group();
   private ball: THREE.Mesh;
@@ -33,7 +35,7 @@ export class Player {
   private shieldMesh: THREE.Mesh;
   private world!: World;
 
-  constructor(private ev: { sfx(n: string): void; shake(v: number): void; msg(t: string, s?: number): void }) {
+  constructor(private ev: { sfx(n: string, a?: number): void; shake(v: number): void; msg(t: string, s?: number): void; flash(c: string): void }) {
     const snow = mat('snow');
     const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), snow); b1.position.y = 0.55;
     const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), snow); b2.position.y = 1.2;
@@ -62,12 +64,13 @@ export class Player {
     this.world = world;
     world.scene.add(this.group);
     for (const t of this.tails) world.scene.add(t);
+    this.shadow = world.makeShadow(0.7);
   }
 
   respawn(at: V3) {
     this.pos.copy(at); this.vel.set(0, 0, 0);
     this.dead = false; this.hat = true; this.melt = 0; this.inv = 1.2; this.rolling = false; this.spinT = 0; this.rollSize = 1;
-    this.shield = false; this.ground = null; this.group.visible = true; this.lastGroundY = at.y;
+    this.shield = false; this.pounding = false; this.ground = null; this.group.visible = true; this.lastGroundY = at.y;
     this.tails.forEach((t) => (t.position.copy(at)));
     this.world?.clearHats();
   }
@@ -82,7 +85,7 @@ export class Player {
 
   hurt(from: V3 | null): boolean {
     if (this.dead || this.inv > 0) return false;
-    this.ev.shake(0.4); this.ev.sfx('hit');
+    this.ev.shake(0.4); this.ev.sfx('hit'); this.ev.flash('rgba(255,40,40,0.45)'); this.pounding = false;
     if (this.shield) { this.shield = false; this.inv = 1.2; this.ev.msg('Shield broken!', 1); return true; }
     if (this.hat) {
       this.hat = false; this.inv = 1.6;
@@ -104,8 +107,9 @@ export class Player {
     this.group.visible = false;
     this.tails.forEach((t) => (t.visible = false));
   }
+  heal() { this.melt = 0; this.hat = true; this.world.clearHats(); this.ev.sfx('cocoa'); this.ev.msg('Hot cocoa! Fully warmed up', 1.6); }
   heat(dt: number) {
-    this.melt = Math.min(1, this.melt + dt * 0.55);
+    this.melt = Math.min(1, this.melt + dt * 0.55 * this.heatMul);
     if (this.melt >= 1) { this.melt = 0.5; this.hurt(null); }
   }
 
@@ -113,6 +117,8 @@ export class Player {
     const w = this.world;
     if (this.dead) { this.deadT -= dt; return; }
     this.inv = Math.max(0, this.inv - dt);
+    this.poundT = Math.max(0, this.poundT - dt);
+    this.jumpHeld = inp.held('jump');
     this.spinCd = Math.max(0, this.spinCd - dt);
     this.squash *= Math.max(0, 1 - dt * 9);
     const zone = w.zoneAt(this.pos);
@@ -126,7 +132,10 @@ export class Player {
     else { this.coyote -= dt; if (this.coyote <= 0 && this.jumps === 0) this.jumps = 1; }
 
     // roll / spin
-    this.rolling = inp.held('roll') && !this.spinT;
+    if (inp.pressed('roll') && !this.ground && !this.pounding && !this.rolling && this.spinT <= 0) {
+      this.pounding = true; this.vel.set(0, -30, 0); this.ev.sfx('pound');
+    }
+    this.rolling = inp.held('roll') && !this.spinT && !this.pounding;
     if (!this.rolling) this.rollSize = Math.max(1, this.rollSize - dt * 0.25);
     if (inp.pressed('spin') && this.spinCd <= 0 && !this.rolling) { this.spinT = 0.45; this.spinCd = 0.65; this.ev.sfx('spin'); }
     if (this.spinT > 0) this.spinT -= dt;
@@ -138,10 +147,13 @@ export class Player {
     let speed = RUN * (this.rolling ? 1.5 : 1) * (this.spinT > 0 ? 0.9 : 1);
     speed *= 1 - this.melt * 0.15;
     const tx = ix * speed, tz = iz * speed;
-    const accel = onGround ? (ice ? (mag > 0.1 ? 7 : 1.2) : (mag > 0.1 ? 75 : 60)) : 30;
+    const accel = onGround ? (ice ? (mag > 0.1 ? 7 : 1.2) : (mag > 0.1 ? 75 : 60)) : 38;
     const step = accel * dt;
-    this.vel.x += THREE.MathUtils.clamp(tx - this.vel.x, -step, step);
-    this.vel.z += THREE.MathUtils.clamp(tz - this.vel.z, -step, step);
+    if (this.pounding) { this.vel.x = 0; this.vel.z = 0; }
+    else {
+      this.vel.x += THREE.MathUtils.clamp(tx - this.vel.x, -step, step);
+      this.vel.z += THREE.MathUtils.clamp(tz - this.vel.z, -step, step);
+    }
     if (this.rolling && k === 'snow') this.rollSize = Math.min(1.6, this.rollSize + dt * 0.3);
 
     // jumping
@@ -152,7 +164,18 @@ export class Player {
     }
     if (this.jumping && !inp.held('jump') && this.vel.y > 4) this.vel.y -= 70 * dt;
     if (this.vel.y <= 0) this.jumping = false;
-    this.vel.y = Math.max(-32, this.vel.y - GRAV * dt);
+    this.vel.y = Math.max(this.pounding ? -34 : -32, this.vel.y - GRAV * dt);
+    if (this.spinT > 0 && !this.ground && !this.pounding && this.vel.y < -2.5) this.vel.y = -2.5; // spin glide
+    // footsteps and roll trail
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.ground && hs > 3) {
+      this.stepT -= dt;
+      if (this.stepT <= 0) {
+        this.stepT = this.rolling ? 0.1 : 0.22;
+        if (!this.rolling) this.ev.sfx('step');
+        this.world.particles.burst(this.pos, this.rolling ? 0xffffff : 0xdfeeff, this.rolling ? 2 : 1, 1.4, 0.5);
+      }
+    }
 
     // carried by ground
     if (this.ground) {
@@ -162,7 +185,8 @@ export class Player {
     const wasGround = !!this.ground;
     this.landed = 0;
     w.moveBody(this, this.vel.x * dt, this.vel.y * dt, this.vel.z * dt);
-    if (!wasGround && this.ground && this.landed > 0.2) { this.squash = this.landed * 0.4; this.world.particles.burst(this.pos, 0xffffff, 6, 2.5, 0.5); }
+    if (this.pounding && this.ground) { this.pounding = false; w.groundPound(this); }
+    if (!wasGround && this.ground && this.landed > 0.2 && !this.pounding) { this.ev.sfx('thud'); this.squash = this.landed * 0.4; this.world.particles.burst(this.pos, 0xffffff, 6, 2.5, 0.5); }
 
     if (zone.lockZ !== undefined) this.pos.z += (zone.lockZ - this.pos.z) * Math.min(1, dt * 12);
 
@@ -182,6 +206,13 @@ export class Player {
     if (this.dead) return;
     const g = this.group;
     g.position.copy(this.pos);
+    if (this.shadow) {
+      const gh = this.world.groundHeightAt(this.pos.x, this.pos.z, this.pos.y + 0.6);
+      const hgt = Math.max(0, this.pos.y - gh);
+      this.shadow.visible = gh > -9000;
+      this.shadow.position.set(this.pos.x, gh + 0.05, this.pos.z);
+      this.shadow.scale.setScalar(Math.max(0.35, 1 - hgt * 0.07));
+    }
     g.rotation.y = this.face + (this.spinT > 0 ? (0.45 - this.spinT) * Math.PI * 2 * 3 : 0);
     const rolling = this.rolling;
     this.body.visible = !rolling; this.ball.visible = rolling;
@@ -192,7 +223,8 @@ export class Player {
     const stretch = THREE.MathUtils.clamp(this.vel.y * 0.012, -0.12, 0.16);
     const sq = this.squash;
     const melt = 1 - this.melt * 0.35;
-    this.body.scale.set(1 - stretch * 0.5 + sq * 0.5, (1 + stretch - sq) * melt, 1 - stretch * 0.5 + sq * 0.5);
+    const pnd = this.pounding ? 0.25 : 0;
+    this.body.scale.set(1 - stretch * 0.5 + sq * 0.5 - pnd * 0.4, (1 + stretch - sq + pnd) * melt, 1 - stretch * 0.5 + sq * 0.5 - pnd * 0.4);
     this.hatMesh.visible = this.hat;
     const spinning = this.spinT > 0;
     this.armL.rotation.z = spinning ? 1.5 : 0.9 + Math.sin(t * 8) * 0.1 * Math.hypot(this.vel.x, this.vel.z) / RUN;
@@ -213,6 +245,6 @@ export class Player {
 
   tailsVisible() { this.tails.forEach((t) => (t.visible = true)); }
   /** Hide when hub etc. */
-  setVisible(v: boolean) { this.group.visible = v; this.tails.forEach((t) => (t.visible = v)); }
+  setVisible(v: boolean) { if (this.shadow) this.shadow.visible = v; this.group.visible = v; this.tails.forEach((t) => (t.visible = v)); }
   glowFlash() { return glow; }
 }

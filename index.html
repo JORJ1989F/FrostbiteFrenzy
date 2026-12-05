@@ -15,6 +15,18 @@
   #overlay p{margin:2px;font-size:18px}
   #boss{position:fixed;left:0;right:0;top:44px;text-align:center;font-size:18px;text-shadow:2px 2px 0 #000;pointer-events:none;letter-spacing:2px}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+  #side{position:fixed;right:16px;top:10px;width:190px;font-size:14px;text-shadow:2px 2px 0 #000;pointer-events:none;text-align:right}
+  .bar{height:8px;background:rgba(0,0,0,.5);border:1px solid #fff;margin:4px 0}
+  .bar i{display:block;height:100%;width:0;background:#7fd2f5}
+  #b-melt{background:#ff7a1a}#b-prog{background:#7dff9a}
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0}
+  #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,10,.55) 100%)}
+  #scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);display:none}
+  #fps{position:fixed;left:8px;bottom:6px;font-size:12px;opacity:.85;display:none;text-shadow:1px 1px 0 #000}
+  #card{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:46px;color:#ffd23f;text-shadow:4px 4px 0 #000;opacity:0;pointer-events:none;transition:opacity .4s}
+  #hint{position:fixed;left:0;right:0;bottom:6px;text-align:center;font-size:13px;opacity:.7;text-shadow:1px 1px 0 #000;pointer-events:none}
+  .blink{animation:bl .5s steps(2) infinite;color:#ff6a6a}@keyframes bl{50%{opacity:.25}}
+  #overlay p[data-i]{cursor:pointer}
   .sel{color:#ffd23f}
   .dim{opacity:.7}
   .hidden{display:none!important}
@@ -22,7 +34,9 @@
 </head>
 <body>
 <div id="game"><canvas id="c"></canvas></div>
-<div id="hud"><span id="h-lights"></span><span id="h-lives"></span><span id="h-hat"></span><span id="h-level"></span></div>
+<div id="hud"><span id="h-lights"></span><span id="h-lives"></span><span id="h-hat"></span><span id="h-stars"></span><span id="h-level"></span></div>
+<div id="side"><div id="h-time"></div><div class="bar"><i id="b-melt"></i></div><div class="bar"><i id="b-prog"></i></div></div>
+<div id="vignette"></div><div id="scan"></div><div id="flash"></div><div id="card"></div><div id="hint"></div><div id="fps"></div>
 <div id="boss"></div>
 <div id="msg"></div>
 <div id="fade"></div>

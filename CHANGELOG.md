@@ -1,0 +1,121 @@
+# Changelog
+
+## v1.1 - 100 improvements
+
+## Movement and mechanics
+
+1. Ground pound: press Roll in the air to slam down
+2. Ground pound shockwave breaks nearby crates and stuns or defeats enemies
+3. Ground pound can damage the Frost Baron
+4. Spin glide: spinning in the air slows your fall
+5. Ledge assist: you step up onto edges you barely miss while rising
+6. Snappier air control
+7. Hold Jump while bouncing off crates for a higher bounce
+8. Hold Jump while stomping an enemy for a higher bounce
+9. Hat magnet: a dropped hat flies to you when you are close
+10. Spring pads that launch you skyward
+11. Crumbling platforms that shake, fall, and return
+12. Hot cocoa pickups that fully cool your melt meter and restore your hat
+13. Combo system: chain 3+ crate or enemy hits for bonus lights
+14. Floating popups for combos, bonus lights and cocoa
+15. Enemies squash flat when defeated
+16. Footstep dust puffs while running
+17. Snow spray trail while rolling
+18. Hat leaves a sparkle trail when knocked off
+
+## HUD and menus
+
+19. Level timer
+20. Best time saved per level and shown while playing
+21. NEW RECORD banner on the clear screen
+22. Flawless bonus: no deaths adds +5% completion
+23. Death counter per level
+24. Level progress bar
+25. Graphical melt meter
+26. HAT indicator blinks red when you have no hat
+27. Golden stars counter
+28. Red screen flash when hurt
+29. 30. Screen vignette
+30. Optional scanlines
+31. FPS counter (F3 or Settings)
+32. Level title card with GET READY
+33. On-screen controls hint line
+34. Boss health bar changes color by phase
+35. Credits screen
+36. Title screen shows progress and version
+37. Pause screen shows time, deaths and collection stats
+38. Reset progress now asks for confirmation
+39. Mouse support in all menus
+40. Menu help text
+41. Click anywhere on the title screen to start
+
+## Options and systems
+
+42. Fullscreen toggle (F)
+43. Mute toggle (M)
+44. Screen shake on/off setting
+45. Reduce motion setting (no shake, flash, FOV kick, look-ahead or wobble)
+46. Difficulty setting: Easy (extra lives, checkpoint shields), Normal, Hard (fewer lives, faster melt and snowball)
+47. 49. Game pauses automatically when the window loses focus
+48. Gamepad rumble on hits and big impacts
+49. Friendly message if WebGL is unavailable
+50. Save data is validated and versioned
+51. Retry level key (R)
+52. Camera FOV kicks out while rolling
+53. Camera look-ahead in the direction you move
+
+## Audio
+
+54. Footstep sounds
+55. Landing thud
+56. Spring boing
+57. Crumble rumble
+58. Hot cocoa jingle
+59. Ground pound slam
+60. Rising-pitch combo sound
+61. Level start sound
+62. Light pickups rise in pitch when collected in a streak
+63. Wind ambience outdoors
+64. Music speeds up through the boss phases
+65. Chase music speeds up as the snowball gets closer
+66. Music is muffled while paused
+67. Boss intro sting
+
+## Visuals
+
+68. Blob shadow under the player
+69. Blob shadows under enemies
+70. Collectible lights twinkle
+71. Collectible lights have glow halos
+72. Gift boxes have bows
+73. Confetti burst at the finish gate
+74. Checkpoint bells swing when activated
+75. Pulsing aurora
+76. Snowfall density tuned per level
+77. Golden aura under the boss when he is vulnerable
+78. Boss arena fog shifts from blue to purple to red as the fight escalates
+79. Boss and screen flash white when you hit him
+80. Boss death explosion and confetti
+81. Ring of rotating ice crystals around the boss arena
+82. Chimney smoke on the rooftops
+83. Animated spinning gears in the toy factory
+84. Sparks from the factory pistons
+85. Hub: snow mounds
+86. Hub: crowd of snowmen
+87. Hub: spinning ornament centerpiece
+88. Hub: giant Christmas tree behind the portals
+89. Candy Cane Canyon: gumdrops lining the canyon
+90. Candy Cane Canyon: lollipops
+
+## Level content
+
+91. Hub tutorial signs near the spawn point
+92. Candy Cane Canyon start signpost
+93. Hub portals show a spinning medal for a golden star or 100%
+94. Extra checkpoint on the second Candy Cane Canyon pad
+95. Hot cocoa placed in Candy Cane Canyon, Chimney Chase and Toy Factory
+96. Hot cocoa appears in the boss arena after you hit the Baron
+97. Spring pads with light rewards in Candy, Chimney and Factory
+98. Crumbling platforms in Candy stepping stones, Chimney tops and Factory
+99. Extra fire pit in the Factory side-scroller
+100. More light trails in Chimney Chase

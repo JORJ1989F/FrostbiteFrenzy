@@ -18,12 +18,14 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
     if (c.taken) continue;
     const d = c.pos.distanceTo(center);
     if (c.kind === 'hat') {
+      if (c.age > 0.7 && d < 4 && d >= 1.3) { c.pos.lerp(center, 0.18); c.vel?.set(0, 0, 0); c.mesh.position.copy(c.pos); }
       if (c.age > 0.7 && d < 1.3) { c.taken = true; w.scene.remove(c.mesh); p.hat = true; w.ev.sfx('hat'); }
       continue;
     }
     if (d < (c.kind === 'light' ? 1.15 : 1.5)) {
       c.taken = true; w.scene.remove(c.mesh);
-      if (c.kind === 'light') { w.lights++; p.collectLights(1); w.ev.sfx('light'); w.particles.burst(c.pos, 0xffd23f, 3, 2, 2); }
+      if (c.kind === 'cocoa') { p.heal(); w.particles.burst(c.pos, 0xffffff, 14, 4, 3); w.popup(c.pos, 'WARM!', '#ffb36b'); }
+      else if (c.kind === 'light') { w.lightStreak = w.time - w.lastLightT < 0.7 ? Math.min(w.lightStreak + 1, 12) : 0; w.lastLightT = w.time; w.lights++; p.collectLights(1); w.ev.sfx('light', w.lightStreak); w.particles.burst(c.pos, 0xffd23f, 3, 2, 2); }
       else if (c.kind === 'gift') { w.gifts++; w.ev.sfx('gift'); w.ev.msg(`Gift ${w.gifts}/${w.totalGifts}`, 1.2); w.particles.burst(c.pos, 0xd6203a, 12, 4, 3); }
       else if (c.kind === 'star') { w.star = true; w.ev.sfx('star'); w.ev.msg('GOLDEN STAR!', 2); w.particles.burst(c.pos, 0xffd23f, 30, 6, 4); }
     }
@@ -58,8 +60,16 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
     if (dist < e.r + p.hx && vOverlap) {
       if (p.rolling) { w.killEnemy(e); continue; }
       const above = p.vel.y < 0 && p.pos.y > e.pos.y + e.h * 0.55;
-      if (above) { w.killEnemy(e); p.vel.y = 11; p.ground = null; p.jumps = 1; continue; }
+      if (above) { w.killEnemy(e); p.vel.y = p.jumpHeld ? 14 : 11; p.ground = null; p.jumps = 1; continue; }
       if (e.state !== 'stunned') p.hurt(e.pos);
+    }
+  }
+
+  // springs
+  for (const s of w.springs) {
+    if (Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < 0.95 && p.pos.y > s.pos.y - 0.15 && p.pos.y < s.pos.y + 0.8 && p.vel.y <= 1) {
+      p.vel.y = s.power; p.ground = null; p.jumps = 1; p.jumping = false; s.anim = 1; w.ev.sfx('boing'); p.pounding = false;
+      w.particles.burst(s.pos, 0xff4060, 8, 3, 2);
     }
   }
 

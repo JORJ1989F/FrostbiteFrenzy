@@ -7,6 +7,7 @@ const KEYS: Record<string, string[]> = {
   spin: ['KeyJ', 'ShiftLeft', 'ShiftRight', 'KeyX'],
   roll: ['KeyK', 'KeyC', 'ControlLeft', 'ControlRight'],
   pause: ['Escape', 'KeyP'],
+  retry: ['KeyR'],
   confirm: ['Enter', 'Space'],
 };
 type Act = keyof typeof KEYS;

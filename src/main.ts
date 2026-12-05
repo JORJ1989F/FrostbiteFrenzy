@@ -15,13 +15,25 @@ import type { Events } from './game/types';
 const STEP = 1 / 120;
 type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
-interface Save { levels: Record<string, { done: boolean; pct: number; star: boolean }>; settings: { wobble: boolean; dither: boolean; volume: number; music: boolean } }
-const DEFAULT_SAVE: Save = { levels: {}, settings: { wobble: true, dither: true, volume: 0.6, music: true } };
+interface Settings { wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
+interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
+interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings }
+const SAVE_VERSION = 2;
+const VERSION = 'v1.1';
+const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
+const START_LIVES = [5, 3, 2];
+const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
+const fmtTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 function loadSave(): Save {
   try {
     const raw = localStorage.getItem('frostbite-frenzy-save');
-    if (raw) { const s = JSON.parse(raw); return { levels: s.levels ?? {}, settings: { ...DEFAULT_SAVE.settings, ...(s.settings ?? {}) } }; }
+    if (raw) {
+      const s = JSON.parse(raw);
+      const settings = { ...DEFAULT_SAVE.settings, ...(typeof s.settings === 'object' && s.settings ? s.settings : {}) };
+      settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
+      return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings };
+    }
   } catch { /* ignore */ }
   return JSON.parse(JSON.stringify(DEFAULT_SAVE));
 }
@@ -33,7 +45,8 @@ const CONTROLS = [
   'JUMP: Space (press again in air to double jump)',
   'SPIN: J / Shift (breaks crates, stuns enemies, deflects shards)',
   'ROLL: K / C / Ctrl (hold: crush crates and enemies, grows in snow)',
-  'PAUSE: Esc / P',
+  'GROUND POUND: press ROLL in the air (breaks crates, hurts the boss)',
+  'PAUSE: Esc / P   RETRY LEVEL: R   FULLSCREEN: F   MUTE: M   FPS: F3',
 ];
 
 export class Game {
@@ -48,6 +61,7 @@ export class Game {
   player: Player;
   levelId = 'hub';
   lives = 3;
+  levelTime = 0; levelDeaths = 0; cardT = 0; flashT = 0; fpsT = 0; fpsN = 0;
   acc = 0;
   shake = 0;
   msgText = ''; msgT = 0;
@@ -60,27 +74,49 @@ export class Game {
   timeAll = 0;
   prevState: State = 'hub';
   overlay = document.getElementById('overlay')!;
-  hud = { lights: document.getElementById('h-lights')!, lives: document.getElementById('h-lives')!, hat: document.getElementById('h-hat')!, level: document.getElementById('h-level')!, msg: document.getElementById('msg')!, boss: document.getElementById('boss')!, fade: document.getElementById('fade')! };
+  hud = { lights: document.getElementById('h-lights')!, lives: document.getElementById('h-lives')!, hat: document.getElementById('h-hat')!, level: document.getElementById('h-level')!, msg: document.getElementById('msg')!, boss: document.getElementById('boss')!, fade: document.getElementById('fade')!, stars: document.getElementById('h-stars')!, time: document.getElementById('h-time')!, melt: document.getElementById('b-melt')!, prog: document.getElementById('b-prog')!, flash: document.getElementById('flash')!, card: document.getElementById('card')!, hint: document.getElementById('hint')!, fps: document.getElementById('fps')!, scan: document.getElementById('scan')! };
 
   ev: Events = {
-    sfx: (n) => this.audio.sfx(n),
-    shake: (v) => { this.shake = Math.max(this.shake, v); },
+    sfx: (n, a) => this.audio.sfx(n, a),
+    shake: (v) => { if (!this.save.settings.shake || this.save.settings.reduceMotion) return; this.shake = Math.max(this.shake, v); if (v >= 0.4) this.rumble(v); },
     msg: (t, s = 2) => { this.msgText = t; this.msgT = s; },
+    tempo: (v) => this.audio.setTempo(v),
+    flash: (c) => this.flash(c),
   };
 
   constructor() {
     this.player = new Player(this.ev);
+    this.lives = START_LIVES[this.save.settings.difficulty];
     this.applySettings();
+    addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.code === 'KeyF') { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); }
+      if (e.code === 'KeyM') { const m = this.audio.toggleMute(); this.ev.msg(m ? 'Sound muted' : 'Sound on', 1.2); }
+      if (e.code === 'F3') { e.preventDefault(); this.save.settings.fps = !this.save.settings.fps; this.applySettings(); this.persist(); }
+    });
+    addEventListener('blur', () => { if (this.state === 'level' || this.state === 'hub') this.openPause(); });
+    this.overlay.addEventListener('mousemove', (e) => {
+      const el = (e.target as HTMLElement).closest('[data-i]') as HTMLElement | null;
+      if (el) { const i = +el.dataset.i!; if (i !== this.menuIdx) { this.menuIdx = i; this.audio.sfx('menu'); this.renderMenu(); } }
+    });
+    this.overlay.addEventListener('click', (e) => {
+      this.audio.unlock();
+      const el = (e.target as HTMLElement).closest('[data-i]') as HTMLElement | null;
+      if (el) { this.menuIdx = +el.dataset.i!; this.audio.sfx('select'); this.menu[this.menuIdx]?.act?.(); }
+      else if (this.state === 'title') this.menu[0]?.act?.();
+    });
     this.loadWorld('hub');
     this.openTitle();
-    const unlock = () => { this.audio.unlock(); };
+    const unlock = () => { this.audio.unlock(); this.audio.ambience(this.levelId !== 'factory'); };
     addEventListener('keydown', unlock); addEventListener('pointerdown', unlock);
     requestAnimationFrame((t) => this.frame(t));
   }
 
   applySettings() {
     const s = this.save.settings;
-    this.rend.setDither(s.dither); this.rend.setWobble(s.wobble);
+    this.rend.setDither(s.dither); this.rend.setWobble(s.wobble && !s.reduceMotion);
+    this.hud.scan.style.display = s.scanlines ? 'block' : 'none';
+    this.hud.fps.style.display = s.fps ? 'block' : 'none';
     this.audio.volume = s.volume; this.audio.musicOn = s.music; this.audio.applyVolume();
   }
   persist() { try { localStorage.setItem('frostbite-frenzy-save', JSON.stringify(this.save)); } catch { /* ignore */ } }
@@ -104,8 +140,13 @@ export class Game {
       case 'boss': buildBoss(w); break;
       default: buildHub(w, this.hubStatus());
     }
+    w.difficulty = this.save.settings.difficulty;
+    this.player.heatMul = [0.6, 1, 1.5][w.difficulty];
     this.world = w;
     this.player.attach(w);
+    this.levelTime = 0; this.levelDeaths = 0;
+    this.audio.setTempo(1);
+    this.audio.ambience(id !== 'factory');
     this.player.lights = 0;
     this.player.respawn(w.meta.spawn);
     this.player.lives = this.lives;
@@ -123,12 +164,13 @@ export class Game {
   transition(cb: () => void) { this.trans = { t: 0, phase: 'out', cb }; }
 
   enterLevel(id: string) {
-    this.audio.sfx('portal');
+    this.audio.sfx('portal'); this.audio.muffle(false);
     this.transition(() => {
       this.loadWorld(id);
       this.state = id === 'hub' ? 'hub' : 'level';
       this.closeOverlay();
-      if (id !== 'hub') this.ev.msg(this.world.meta.name, 2.2);
+      this.cardT = id === 'hub' ? 0 : 1.8;
+      if (id !== 'hub') { this.hud.card.innerHTML = `${this.world.meta.name}<br><span style="font-size:26px;color:#fff">GET READY!</span>`; this.audio.sfx('ready'); }
     });
   }
 
@@ -139,19 +181,26 @@ export class Game {
   }
   renderMenu() {
     const big = this.state === 'title';
-    const items = this.menu.map((m, i) => `<p class="${i === this.menuIdx ? 'sel' : ''}">${i === this.menuIdx ? '▶ ' : '&nbsp;&nbsp;'}${m.label()}</p>`).join('');
-    this.overlay.innerHTML = `<h1 style="font-size:${big ? 56 : 36}px">${this.menuTitle}</h1>${this.menuLines.map((l) => `<p class="dim">${l}</p>`).join('')}<div style="margin-top:14px">${items}</div>`;
+    const items = this.menu.map((m, i) => `<p data-i="${i}" class="${i === this.menuIdx ? 'sel' : ''}">${i === this.menuIdx ? '▶ ' : '&nbsp;&nbsp;'}${m.label()}</p>`).join('');
+    this.overlay.innerHTML = `<h1 style="font-size:${big ? 56 : 36}px">${this.menuTitle}</h1>${this.menuLines.map((l) => `<p class="dim">${l}</p>`).join('')}<div style="margin-top:14px">${items}</div><p class="dim" style="font-size:13px;margin-top:18px">UP/DOWN select · ENTER confirm · ESC back · mouse works too</p>`;
     this.overlay.classList.remove('hidden');
   }
   closeOverlay() { this.menu = []; this.overlay.classList.add('hidden'); this.overlay.innerHTML = ''; }
 
   openTitle() {
     this.state = 'title';
-    this.showMenu('FROSTBITE FRENZY', ['A snowman. A stolen Christmas. One big spin.', ''], [
+    const lv = this.save.levels;
+    const cleared = ['candy', 'chimney', 'factory'].filter((k) => lv[k]?.done).length;
+    const stars = ['candy', 'chimney', 'factory', 'boss'].filter((k) => lv[k]?.star).length;
+    this.showMenu('FROSTBITE FRENZY', ['A snowman. A stolen Christmas. One big spin.', `Levels cleared ${cleared}/3 · Golden stars ${stars}/4${lv.boss?.done ? ' · Baron defeated' : ''}`, `${VERSION} · sound starts on your first key press`], [
       { label: () => 'START', act: () => { this.audio.sfx('select'); this.state = 'hub'; this.closeOverlay(); this.ev.msg('Welcome to North Pole Plaza! Walk into a portal.', 3.5); } },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openTitle()) },
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openTitle()) },
+      { label: () => 'CREDITS', act: () => this.openCredits() },
     ]);
+  }
+  openCredits() {
+    this.showMenu('CREDITS', ['Frostbite Frenzy - an original game', 'Design, code, art and music: generated with Claude', 'Built with TypeScript, Vite and Three.js', 'Every sound and texture is made in code', 'Merry Christmas!'], [{ label: () => 'BACK', act: () => this.openTitle() }], () => this.openTitle());
   }
   openControls(back: () => void) {
     this.showMenu('CONTROLS', CONTROLS, [{ label: () => 'BACK', act: back }], back);
@@ -164,15 +213,35 @@ export class Game {
       { label: () => `VOLUME: ${Math.round(s.volume * 100)}%`, adj: (d) => { s.volume = Math.max(0, Math.min(1, +(s.volume + d * 0.1).toFixed(2))); set(); }, act: () => { s.volume = s.volume >= 1 ? 0 : Math.min(1, s.volume + 0.2); set(); } },
       { label: () => `VERTEX WOBBLE: ${s.wobble ? 'ON' : 'OFF'}`, act: () => { s.wobble = !s.wobble; set(); }, adj: () => { s.wobble = !s.wobble; set(); } },
       { label: () => `DITHER + 15-BIT COLOR: ${s.dither ? 'ON' : 'OFF'}`, act: () => { s.dither = !s.dither; set(); }, adj: () => { s.dither = !s.dither; set(); } },
-      { label: () => 'RESET PROGRESS', act: () => { this.save.levels = {}; this.persist(); this.ev.msg('Progress reset', 1.5); this.renderMenu(); } },
+      { label: () => `SCREEN SHAKE: ${s.shake ? 'ON' : 'OFF'}`, act: () => { s.shake = !s.shake; set(); }, adj: () => { s.shake = !s.shake; set(); } },
+      { label: () => `REDUCE MOTION: ${s.reduceMotion ? 'ON' : 'OFF'}`, act: () => { s.reduceMotion = !s.reduceMotion; set(); }, adj: () => { s.reduceMotion = !s.reduceMotion; set(); } },
+      { label: () => `SCANLINES: ${s.scanlines ? 'ON' : 'OFF'}`, act: () => { s.scanlines = !s.scanlines; set(); }, adj: () => { s.scanlines = !s.scanlines; set(); } },
+      { label: () => `FPS COUNTER: ${s.fps ? 'ON' : 'OFF'}`, act: () => { s.fps = !s.fps; set(); }, adj: () => { s.fps = !s.fps; set(); } },
+      { label: () => `DIFFICULTY: ${DIFF_NAMES[s.difficulty]} (next level)`, act: () => { s.difficulty = (s.difficulty + 1) % 3; set(); }, adj: (d) => { s.difficulty = (s.difficulty + d + 3) % 3; set(); } },
+      { label: () => 'RESET PROGRESS', act: () => this.confirmReset(back) },
       { label: () => 'BACK', act: back },
     ], back);
+  }
+  confirmReset(back: () => void) {
+    this.showMenu('RESET PROGRESS?', ['This erases cleared levels, stars and best times.'], [
+      { label: () => 'NO, KEEP IT', act: () => this.openSettings(back) },
+      { label: () => 'YES, ERASE', act: () => { this.save.levels = {}; this.persist(); this.ev.msg('Progress reset', 1.5); this.openSettings(back); } },
+    ], () => this.openSettings(back));
+  }
+  flash(color: string) { if (this.save.settings.reduceMotion) return; this.hud.flash.style.background = color; this.flashT = 0.28; }
+  rumble(v: number) {
+    if (this.save.settings.reduceMotion || !navigator.getGamepads) return;
+    for (const g of navigator.getGamepads()) {
+      const a = (g as unknown as { vibrationActuator?: { playEffect?: (t: string, o: object) => void } } | null)?.vibrationActuator;
+      a?.playEffect?.('dual-rumble', { duration: 180, strongMagnitude: Math.min(1, v), weakMagnitude: Math.min(1, v * 0.7) });
+    }
   }
   openPause() {
     this.prevState = this.state;
     this.state = 'pause';
-    const resume = () => { this.state = this.prevState; this.closeOverlay(); };
-    this.showMenu('PAUSED', [this.world.meta.name], [
+    this.audio.muffle(true);
+    const resume = () => { this.audio.muffle(false); this.state = this.prevState; this.closeOverlay(); };
+    this.showMenu('PAUSED', this.pauseLines(), [
       { label: () => 'RESUME', act: resume },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openPause2(resume)) },
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openPause2(resume)) },
@@ -180,8 +249,12 @@ export class Game {
       ...(this.levelId !== 'hub' ? [{ label: () => 'QUIT TO HUB', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }] : []),
     ], resume);
   }
+  pauseLines() {
+    const w = this.world;
+    return this.levelId === 'hub' ? [w.meta.name, `Difficulty: ${DIFF_NAMES[this.save.settings.difficulty]}`] : [w.meta.name, `Time ${fmtTime(this.levelTime)}   Deaths ${this.levelDeaths}`, `Lights ${w.lights}/${w.totalLights}  Crates ${w.crates}/${w.totalCrates}  Gifts ${w.gifts}/${w.totalGifts}`];
+  }
   openPause2(resume: () => void) {
-    this.showMenu('PAUSED', [this.world.meta.name], [
+    this.showMenu('PAUSED', this.pauseLines(), [
       { label: () => 'RESUME', act: resume },
       { label: () => 'CONTROLS', act: () => this.openControls(() => this.openPause2(resume)) },
       { label: () => 'SETTINGS', act: () => this.openSettings(() => this.openPause2(resume)) },
@@ -193,21 +266,22 @@ export class Game {
   // ---------- flow ----------
   finishLevel() {
     const w = this.world;
-    const pct = Math.min(100, Math.floor(
-      (w.totalLights ? (w.lights / w.totalLights) * 40 : 40) +
-      (w.totalCrates ? (w.crates / w.totalCrates) * 30 : 30) +
-      (w.totalGifts ? (w.gifts / w.totalGifts) * 20 : 20) + (w.star ? 10 : 0)));
+    const r = (a: number, b: number) => (b ? Math.min(1, a / b) : 1);
+    const flawless = this.levelDeaths === 0;
+    const base = r(w.lights, w.totalLights) * 40 + r(w.crates, w.totalCrates) * 30 + r(w.gifts, w.totalGifts) * 20 + (w.star ? 10 : 0);
+    const pct = Math.min(100, Math.floor(base * 0.95) + (flawless ? 5 : 0));
     const prev = this.save.levels[w.meta.id] ?? { done: false, pct: 0, star: false };
-    this.save.levels[w.meta.id] = { done: true, pct: Math.max(prev.pct, pct), star: prev.star || w.star };
+    const record = prev.best === undefined || this.levelTime < prev.best;
+    this.save.levels[w.meta.id] = { done: true, pct: Math.max(prev.pct, pct), star: prev.star || w.star, best: record ? +this.levelTime.toFixed(2) : prev.best };
     this.persist();
     this.audio.sfx('clear'); this.audio.music(null);
+    w.confetti(this.player.pos);
     this.state = 'clear';
     this.showMenu('LEVEL CLEAR!', [
       w.meta.name,
-      `Lights: ${w.lights}/${w.totalLights}`,
-      `Crates: ${w.crates}/${w.totalCrates}`,
-      `Gifts: ${w.gifts}/${w.totalGifts}`,
-      `Golden star: ${w.star ? '★ YES' : 'not found'}`,
+      `Time: ${fmtTime(this.levelTime)}${record ? '  NEW RECORD!' : `  (best ${fmtTime(prev.best ?? 0)})`}`,
+      `Lights: ${w.lights}/${w.totalLights}   Crates: ${w.crates}/${w.totalCrates}   Gifts: ${w.gifts}/${w.totalGifts}`,
+      `Golden star: ${w.star ? '★ YES' : 'not found'}   Deaths: ${this.levelDeaths}${flawless ? '  FLAWLESS +5%' : ''}`,
       `Completion: ${pct}%`,
     ], [{ label: () => 'BACK TO PLAZA', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }]);
   }
@@ -220,12 +294,13 @@ export class Game {
   }
   gameOver() {
     this.state = 'over'; this.audio.music(null);
-    this.showMenu('OUT OF LIVES', ['The snow melts away... but not for long.'], [{ label: () => 'TRY AGAIN IN THE PLAZA', act: () => { this.lives = 3; this.state = 'hub'; this.enterLevel('hub'); } }]);
+    this.showMenu('OUT OF LIVES', ['The snow melts away... but not for long.'], [{ label: () => 'TRY AGAIN IN THE PLAZA', act: () => { this.lives = START_LIVES[this.save.settings.difficulty]; this.state = 'hub'; this.enterLevel('hub'); } }]);
   }
 
   // ---------- simulation ----------
   step(h: number) {
     const w = this.world, p = this.player;
+    if (this.state === 'level' && !p.dead) this.levelTime += h;
     w.update(h);
     p.update(h, this.input);
     const r = interact(w, p, h);
@@ -235,7 +310,7 @@ export class Game {
       else if (r.lockedPortal && this.lockedMsgT <= 0) { this.ev.msg('Locked! Clear all three levels first.', 2); this.audio.sfx('locked'); this.lockedMsgT = 2.2; }
     } else if (r.finished && this.state === 'level' && !p.dead) this.finishLevel();
     if (p.dead && p.deadT <= 0) {
-      p.lives--; this.lives = p.lives;
+      p.lives--; this.lives = p.lives; this.levelDeaths++;
       if (p.lives <= 0) { this.gameOver(); return; }
       p.respawn(w.checkpoint);
       w.resetBoulder();
@@ -258,7 +333,11 @@ export class Game {
     this.camOff.lerp(off, k); this.camLook.lerp(look, k);
     if (p.ground || p.pos.y < this.camFocusY) this.camFocusY += (p.lastGroundY - this.camFocusY) * (1 - Math.exp(-5 * dt));
     const fy = this.camFocusY + (p.pos.y - p.lastGroundY) * 0.35;
-    const fx = z.mode === 'side' ? p.pos.x : p.pos.x * (w.meta.boss ? 0.6 : 0.85);
+    const rm = this.save.settings.reduceMotion;
+    const ahead = rm ? 0 : THREE.MathUtils.clamp(p.vel.x * 0.12, -1.2, 1.2);
+    const fx = (z.mode === 'side' ? p.pos.x : p.pos.x * (w.meta.boss ? 0.6 : 0.85)) + ahead;
+    const tf = 62 + (p.rolling && !rm ? 7 : 0) + (p.pounding && !rm ? -4 : 0);
+    this.camera.fov += (tf - this.camera.fov) * (1 - Math.exp(-6 * dt));
     const target = new THREE.Vector3(fx + this.camOff.x, fy + this.camOff.y, p.pos.z + this.camOff.z);
     this.camPos.lerp(target, 1 - Math.exp(-9 * dt));
     this.camera.position.copy(this.camPos);
@@ -271,17 +350,36 @@ export class Game {
   }
 
   updateHud() {
-    const p = this.player, h = this.hud;
+    const p = this.player, h = this.hud, w = this.world;
     const playing = this.state === 'level' || this.state === 'hub' || this.state === 'pause';
-    for (const el of [h.lights, h.lives, h.hat, h.level]) el.style.visibility = playing ? 'visible' : 'hidden';
+    const inLevel = this.levelId !== 'hub';
+    for (const el of [h.lights, h.lives, h.hat, h.level, h.stars]) el.style.visibility = playing ? 'visible' : 'hidden';
     h.lights.textContent = `LIGHTS ${String(p.lightsTotal % 100).padStart(2, '0')}/100`;
     h.lives.textContent = `LIVES x${this.lives}`;
     const melt = Math.round(p.melt * 100);
-    h.hat.textContent = `HAT ${p.hat ? 'ON' : 'OFF'}${p.shield ? ' +SHIELD' : ''}${melt > 5 ? `  MELT ${melt}%` : ''}`;
-    h.level.textContent = this.levelId === 'hub' ? this.world.meta.name : `${this.world.meta.name}  ${this.world.lights}/${this.world.totalLights}`;
+    h.hat.textContent = `HAT ${p.hat ? 'ON' : 'OFF!'}${p.shield ? ' +SHIELD' : ''}${melt > 5 ? `  MELT ${melt}%` : ''}`;
+    h.hat.className = p.hat ? '' : 'blink';
+    const stars = ['candy', 'chimney', 'factory', 'boss'].filter((k) => this.save.levels[k]?.star).length;
+    h.stars.textContent = `STARS ${stars}/4`;
+    h.level.textContent = !inLevel ? w.meta.name : `${w.meta.name}  ${w.lights}/${w.totalLights}`;
     h.msg.textContent = this.msgT > 0 ? this.msgText : '';
-    const b = this.world.boss;
+    const b = w.boss;
     h.boss.textContent = b && !b.dead && playing ? `FROST BARON  ${'█'.repeat(Math.max(0, b.hp))}${'░'.repeat(Math.max(0, b.maxHp - b.hp))}` : '';
+    h.boss.style.color = b ? (b.hp > 4 ? '#bff0ff' : b.hp > 2 ? '#ffd23f' : '#ff5a5a') : '';
+    h.time.textContent = playing && inLevel ? `TIME ${fmtTime(this.levelTime)}` : '';
+    h.melt.style.width = `${Math.round(p.melt * 100)}%`;
+    h.melt.parentElement!.style.visibility = playing && (p.melt > 0.02) ? 'visible' : 'hidden';
+    let prog = 0;
+    if (inLevel && w.goal) {
+      const s = w.meta.spawn, g = w.goal.pos;
+      const dx = g.x - s.x, dz = g.z - s.z;
+      prog = THREE.MathUtils.clamp(((p.pos.x - s.x) * dx + (p.pos.z - s.z) * dz) / (dx * dx + dz * dz), 0, 1);
+    }
+    h.prog.style.width = `${Math.round(prog * 100)}%`;
+    h.prog.parentElement!.style.visibility = playing && inLevel && w.goal ? 'visible' : 'hidden';
+    h.hint.textContent = playing ? 'SPACE jump (x2) · J spin · K roll · ROLL in air = ground pound · R retry · Esc pause' : '';
+    const best = this.save.levels[this.levelId]?.best;
+    if (playing && inLevel && best) h.time.textContent += `  (BEST ${fmtTime(best)})`;
   }
 
   menuInput() {
@@ -302,6 +400,12 @@ export class Game {
     this.timeAll += dt;
     this.input.update();
     if (this.msgT > 0) this.msgT -= dt;
+    if (this.cardT > 0) this.cardT -= dt;
+    this.hud.card.style.opacity = this.cardT > 0 ? '1' : '0';
+    if (this.flashT > 0) { this.flashT -= dt; this.hud.flash.style.opacity = String(Math.max(0, this.flashT / 0.28)); }
+    this.fpsN++; this.fpsT += dt;
+    if (this.fpsT >= 0.5) { this.hud.fps.textContent = `${Math.round(this.fpsN / this.fpsT)} FPS`; this.fpsN = 0; this.fpsT = 0; }
+    if (this.state === 'level' && !this.trans && this.input.pressed('retry')) { this.enterLevel(this.levelId); }
     this.lockedMsgT -= dt;
 
     // transitions
@@ -346,5 +450,10 @@ export class Game {
   }
 }
 
-const game = new Game();
-(window as unknown as { game: Game }).game = game;
+try {
+  const game = new Game();
+  (window as unknown as { game: Game }).game = game;
+} catch (e) {
+  console.error(e);
+  document.body.innerHTML = '<div style="color:#fff;font:20px monospace;padding:40px;text-align:center">Frostbite Frenzy needs a browser with WebGL 2 enabled.<br>Please try a recent Chrome, Edge, Firefox or Safari.</div>';
+}

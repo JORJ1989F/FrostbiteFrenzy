@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { World } from '../game/world';
 import { mat, glow } from '../engine/materials';
-import { tree, cane, present, house, lamp, sprite, lightString, backdrop } from '../game/decor';
+import { tree, cane, present, house, lamp, sprite, lightString, backdrop, snowman, mound, ground } from '../game/decor';
 
 export interface HubStatus { [id: string]: { done: boolean; pct: number; star: boolean } }
 
 export function buildHub(w: World, st: HubStatus) {
   w.setMeta({
     id: 'hub', name: 'North Pole Plaza', music: 'hub', fog: 0x1a2a66, fogNear: 40, fogFar: 150,
-    skyTop: 0x0b1030, skyBot: 0x3a5aa8, aurora: [0x3bff9a, 0x8a5bff], spawn: new THREE.Vector3(0, 0.3, 14), killY: -14, zones: [],
+    skyTop: 0x0b1030, skyBot: 0x3a5aa8, aurora: [0x3bff9a, 0x8a5bff], spawn: new THREE.Vector3(0, 0.3, 14), killY: -14, zones: [], snow: 500,
   });
   w.plat(0, 0, 0, 46, 46, 'snow', { h: 2 });
   w.plat(0, 0.7, -6, 7, 7, 'mint', { h: 0.7 });
@@ -25,6 +25,16 @@ export function buildHub(w: World, st: HubStatus) {
   [[-11, 3, 0xd6203a], [-10, 3.5, 0x1fae5a], [11, 3, 0x2a58c8], [-17, -8, 0xd6203a], [17, -9, 0xffd23f]].forEach(([x, z, c], i) => present(w.scene, x as number, 0, z as number, c as number, 1 + (i % 2) * 0.4));
   const sign = sprite('NORTH POLE PLAZA', '#ffd23f', 12); sign.position.set(0, 11, -22); w.scene.add(sign);
   backdrop(w.scene, 0, 0, 0x2a3f8a, 14, 100);
+  ground(w.scene, -10, 0, 0, 'snowside');
+  // snow mounds, snowman crowd, central ornament, big tree
+  for (const [x, z, s] of [[-20, 16, 3], [20, 17, 2.6], [-21, -14, 3.4], [22, -12, 3], [-6, 21, 2.4], [7, 21, 2.2]] as const) mound(w.scene, x, 0, z, s, s * 0.35, s);
+  for (const [x, z, r] of [[-14, 15, 0.6], [14, 16, -0.6], [-18, 6, 1.2], [18, 6, -1.2], [-9, -17, 0.3], [9, -17, -0.3]] as const) snowman(w.scene, x, 0, z, 1 + (Math.abs(x) % 3) * 0.12, r);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 0.8, 8), mat('candy')); base.position.set(0, 0.4, 5); w.scene.add(base);
+  const orn = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), glow(0xffd23f)); orn.position.set(0, 2.4, 5); w.scene.add(orn); w.spinner(orn, 'y', 1.6);
+  tree(w.scene, 0, 0, -36, 3.4);
+  // tutorial signs
+  const s1 = sprite('SPACE: JUMP (x2 = DOUBLE JUMP)', '#ffffff', 7); s1.position.set(-6.5, 3.4, 9); w.scene.add(s1);
+  const s2 = sprite('J: SPIN  K: ROLL  AIR ROLL: POUND', '#ffffff', 7); s2.position.set(6.5, 3.4, 9); w.scene.add(s2);
 
   // portals
   const defs = [
@@ -47,6 +57,7 @@ export function buildHub(w: World, st: HubStatus) {
     const lab = sprite(text, locked ? '#9aa8c8' : '#ffffff', 8); lab.position.y = 4.9; g.add(lab);
     const sub = d.id === 'boss' ? (locked ? 'Clear all 3 levels' : s?.done ? 'DEFEATED ★' : 'FINAL BOSS') : s?.done ? `${s.pct}%${s.star ? ' ★' : ''}` : 'New';
     const l2 = sprite(sub, s?.done ? '#7dff9a' : '#ffd23f', 6); l2.position.y = 4.1; g.add(l2);
+    if (s?.star || (s?.pct ?? 0) >= 100) { const medal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), glow(0xffd23f)); medal.position.y = 3.9; g.add(medal); w.spinner(medal, 'y', 2.5); }
     g.position.set(d.x, y, d.z); w.scene.add(g);
     w.portals.push({ id: d.id, pos: new THREE.Vector3(d.x, y, d.z), mesh: g, label: lab, locked });
   }

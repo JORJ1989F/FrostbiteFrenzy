@@ -30,6 +30,10 @@ export class Boss {
   private core: THREE.Mesh;
   private doneTimer = 0;
   private arms: THREE.Mesh[] = [];
+  private aura: THREE.Mesh;
+  private parts: { m: THREE.Mesh; orig: THREE.Material | THREE.Material[] }[] = [];
+  private flashT = 0;
+  private boomDone = false;
 
   constructor(world: World) {
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.25, 3.2, 7), mat('baron')); body.position.y = 1.6; this.group.add(body);
@@ -42,10 +46,12 @@ export class Boss {
     for (const sx of [-1.9, 1.9]) { const a = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), mat('baron')); a.position.set(sx, 2.4, 0.3); this.arms.push(a); this.group.add(a); }
     const cape = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 0.1), flat(0x2a3a8a)); cape.position.set(0, 1.9, -0.8); this.group.add(cape);
     this.core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), glow(0xffd23f)); this.core.position.set(0, 2.2, 0.8); this.core.visible = false; this.group.add(this.core);
+    this.aura = new THREE.Mesh(new THREE.TorusGeometry(3, 0.16, 4, 16), glow(0xffd23f)); this.aura.rotation.x = Math.PI / 2; this.aura.visible = false; world.scene.add(this.aura);
+    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) this.parts.push({ m, orig: m.material }); });
     this.group.scale.setScalar(1.25);
     this.group.position.copy(this.pos);
     world.scene.add(this.group);
-    world.ev.msg('The Frost Baron stole the Christmas lights!', 3);
+    world.ev.msg('The Frost Baron stole the Christmas lights!', 3); world.ev.sfx('sting');
   }
 
   get phase() { return this.hp > 4 ? 1 : this.hp > 2 ? 2 : 3; }
@@ -57,8 +63,9 @@ export class Boss {
 
   hurtBoss(world: World, how: string) {
     if (this.state !== 'fall') return;
-    this.hp--;
-    world.ev.sfx('bossHurt'); world.ev.shake(0.7);
+    this.hp--; this.flashT = 0.18;
+    world.ev.sfx('bossHurt'); world.ev.shake(0.7); world.ev.flash('rgba(255,255,255,0.35)');
+    if (this.hp > 0 && world.collects.filter((c) => c.kind === 'cocoa' && !c.taken).length < 2) world.cocoa((Math.random() - 0.5) * 16, 0, 3 + Math.random() * 7);
     world.particles.burst(this.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xbff0ff, 30, 8, 5);
     this.core.visible = false;
     void how;
@@ -69,6 +76,18 @@ export class Boss {
   update(dt: number, world: World) {
     const p = world.player;
     this.t += dt;
+    world.ev.tempo(1 + (this.phase - 1) * 0.1);
+    // fog/sky mood shifts as the fight escalates
+    const fogCol = new THREE.Color(this.phase === 1 ? 0x0d1b3f : this.phase === 2 ? 0x2a1450 : 0x4a1030);
+    (world.scene.fog as THREE.Fog).color.lerp(fogCol, Math.min(1, dt * 0.8));
+    (world.scene.background as THREE.Color).copy((world.scene.fog as THREE.Fog).color);
+    this.aura.visible = this.state === 'fall' && !this.dead;
+    if (this.aura.visible) { this.aura.position.set(this.pos.x, 0.25, this.pos.z); this.aura.rotation.z += dt * 3; this.aura.scale.setScalar(1 + Math.sin(world.time * 8) * 0.08); }
+    if (this.flashT > 0) {
+      this.flashT -= dt;
+      const white = glow(0xffffff);
+      this.parts.forEach(({ m, orig }) => { m.material = this.flashT > 0 ? white : orig; });
+    }
     const target = new THREE.Vector3(p.pos.x, 0, p.pos.z);
     // face the player
     this.group.rotation.y = Math.atan2(target.x - this.pos.x, target.z - this.pos.z);
@@ -92,8 +111,9 @@ export class Boss {
         const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
         const hitBySpin = p.spinT > 0 && d < 3.0 && Math.abs(p.pos.y - this.pos.y) < 2.5;
         const hitByRoll = p.rolling && d < 2.4;
+        const hitByPound = p.poundT > 0 && d < 3.4;
         const hitByStomp = p.vel.y < 0 && p.pos.y > this.pos.y + 2.2 && p.pos.y < this.pos.y + 5.2 && d < 1.7;
-        if (this.t > 0.5 && (hitBySpin || hitByRoll || hitByStomp)) {
+        if (this.t > 0.5 && (hitBySpin || hitByRoll || hitByStomp || hitByPound)) {
           if (hitByStomp) p.vel.y = 12;
           this.hurtBoss(world, hitBySpin ? 'spin' : 'other');
         } else if (this.t > 5.5) { this.state = 'recover'; this.t = 0; this.core.visible = false; world.ev.msg('Too slow!', 1); }
@@ -109,6 +129,7 @@ export class Boss {
         this.group.scale.multiplyScalar(1 - dt * 0.5);
         if (Math.floor(this.t * 10) !== Math.floor((this.t - dt) * 10)) world.particles.burst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3)), 0xbff0ff, 8, 5, 4);
         this.doneTimer += dt;
+        if (this.doneTimer > 2.4 && !this.boomDone) { this.boomDone = true; world.ev.shake(1); world.ev.sfx('boom'); world.confetti(this.pos); for (let i = 0; i < 4; i++) world.particles.burst(this.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xffffff, 40, 12, 6); }
         if (this.doneTimer > 2.6 && !this.dead) { this.dead = true; this.group.visible = false; this.onDefeated?.(); }
         break;
     }

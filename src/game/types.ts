@@ -21,6 +21,8 @@ export interface Solid {
   conv?: [number, number];
   crate?: CrateState;
   scroll?: THREE.Texture;
+  off?: boolean;
+  crumble?: { phase: 'idle' | 'shake' | 'fall' | 'gone'; t: number };
 }
 
 export interface Zone { x0: number; x1: number; z0: number; z1: number; mode: 'follow' | 'side' | 'chase'; lockZ?: number }
@@ -31,10 +33,13 @@ export interface LevelMeta {
   skyTop: number; skyBot: number; aurora: [number, number];
   spawn: V3; killY: number; zones: Zone[];
   boss?: boolean;
+  snow?: number;
 }
 
 export interface Events {
-  sfx(name: string): void;
+  sfx(name: string, arg?: number): void;
   shake(v: number): void;
   msg(text: string, t?: number): void;
+  tempo(v: number): void;
+  flash(color: string): void;
 }

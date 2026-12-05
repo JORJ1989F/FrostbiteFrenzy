@@ -42,6 +42,10 @@ export class AudioEngine {
   private step = 0;
   private nextTime = 0;
   private timer: number | null = null;
+  tempo = 1;
+  private filter: BiquadFilterNode | null = null;
+  private wind: GainNode | null = null;
+  muted = false;
 
   /** Must be called from a user gesture. */
   unlock() {
@@ -54,7 +58,10 @@ export class AudioEngine {
       this.sfxGain = this.ctx.createGain();
       this.musicGain.gain.value = 0.22;
       this.sfxGain.gain.value = 0.5;
-      this.musicGain.connect(this.master);
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = 'lowpass'; this.filter.frequency.value = 20000;
+      this.musicGain.connect(this.filter);
+      this.filter.connect(this.master);
       this.sfxGain.connect(this.master);
       this.master.connect(this.ctx.destination);
       this.applyVolume();
@@ -67,6 +74,24 @@ export class AudioEngine {
     if (this.musicGain) this.musicGain.gain.value = this.musicOn ? 0.22 : 0;
   }
   setVolume(v: number) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
+  /** Muffle the music (used while paused). */
+  muffle(on: boolean) { if (this.filter && this.ctx) this.filter.frequency.setTargetAtTime(on ? 500 : 20000, this.ctx.currentTime, 0.05); }
+  setTempo(v: number) { this.tempo = v; }
+  toggleMute() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : this.volume; return this.muted; }
+  /** Gentle looping wind bed for outdoor areas. */
+  ambience(on: boolean) {
+    if (!this.ctx) return;
+    if (!this.wind) {
+      const len = this.ctx.sampleRate * 2, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
+      let last = 0; for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }
+      const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.6;
+      const lfo = this.ctx.createOscillator(); lfo.frequency.value = 0.12; const lg = this.ctx.createGain(); lg.gain.value = 250; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+      this.wind = this.ctx.createGain(); this.wind.gain.value = 0;
+      src.connect(bp); bp.connect(this.wind); this.wind.connect(this.master); src.start();
+    }
+    this.wind.gain.setTargetAtTime(on ? 0.35 : 0, this.ctx.currentTime, 0.3);
+  }
   setMusic(on: boolean) { this.musicOn = on; this.applyVolume(); }
 
   private tone(freq: number, t: number, dur: number, type: OscillatorType, vol: number, dest: AudioNode, slideTo?: number) {
@@ -97,7 +122,7 @@ export class AudioEngine {
     s.start(t);
   }
 
-  sfx(name: string) {
+  sfx(name: string, arg = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const o = this.sfxGain;
@@ -105,7 +130,7 @@ export class AudioEngine {
       case 'jump': this.tone(300, t, 0.16, 'square', 0.3, o, 640); break;
       case 'double': this.tone(520, t, 0.14, 'triangle', 0.35, o, 900); break;
       case 'spin': this.noise(t, 0.25, 0.5, 1500); this.tone(500, t, 0.2, 'sawtooth', 0.15, o, 200); break;
-      case 'light': this.tone(988, t, 0.07, 'square', 0.22, o); this.tone(1319, t + 0.06, 0.1, 'square', 0.22, o); break;
+      case 'light': { const k = Math.pow(2, (arg * 2) / 12); this.tone(988 * k, t, 0.07, 'square', 0.22, o); this.tone(1319 * k, t + 0.06, 0.1, 'square', 0.22, o); break; }
       case 'gift': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.07, 0.12, 'triangle', 0.35, o)); break;
       case 'star': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, t + i * 0.09, 0.2, 'triangle', 0.4, o)); break;
       case 'crate': this.noise(t, 0.25, 0.7, 500); this.tone(160, t, 0.15, 'square', 0.25, o, 70); break;
@@ -125,6 +150,16 @@ export class AudioEngine {
       case 'bossHurt': this.tone(300, t, 0.4, 'sawtooth', 0.4, o, 80); this.noise(t, 0.3, 0.5, 400); break;
       case 'menu': this.tone(660, t, 0.06, 'square', 0.18, o); break;
       case 'select': this.tone(880, t, 0.1, 'square', 0.22, o); break;
+      case 'step': this.noise(t, 0.05, 0.12, 2500); break;
+      case 'thud': this.tone(110, t, 0.12, 'sine', 0.35, o, 60); this.noise(t, 0.08, 0.15, 400); break;
+      case 'boing': this.tone(200, t, 0.35, 'sine', 0.5, o, 900); this.tone(400, t + 0.05, 0.3, 'triangle', 0.25, o, 1400); break;
+      case 'crumble': this.noise(t, 0.5, 0.5, 200); this.tone(90, t, 0.4, 'sawtooth', 0.2, o, 40); break;
+      case 'cocoa': [660, 784, 988].forEach((f, i) => this.tone(f, t + i * 0.08, 0.2, 'sine', 0.35, o)); break;
+      case 'pound': this.tone(180, t, 0.25, 'sawtooth', 0.4, o, 40); this.noise(t + 0.02, 0.35, 0.7, 120); break;
+      case 'combo': { const k = Math.min(arg, 10); [0, 4, 7].forEach((n, i) => this.tone(523 * Math.pow(2, (n + k) / 12), t + i * 0.05, 0.12, 'square', 0.22, o)); break; }
+      case 'ready': this.tone(440, t, 0.15, 'square', 0.25, o); this.tone(660, t + 0.2, 0.25, 'square', 0.3, o); break;
+      case 'back': this.tone(440, t, 0.07, 'square', 0.18, o, 300); break;
+      case 'sting': [220, 233, 220, 196].forEach((f, i) => this.tone(f, t + i * 0.18, 0.4, 'sawtooth', 0.35, o)); this.noise(t, 0.8, 0.3, 200); break;
       case 'locked': this.tone(150, t, 0.2, 'square', 0.3, o); break;
     }
   }
@@ -141,7 +176,7 @@ export class AudioEngine {
   private schedule() {
     if (!this.ctx || !this.track) return;
     const tr = this.track;
-    const stepDur = 60 / tr.bpm / 2;
+    const stepDur = 60 / (tr.bpm * this.tempo) / 2;
     while (this.nextTime < this.ctx.currentTime + 0.25) {
       const i = this.step % tr.lead.length;
       const f = (n: number) => 261.63 * Math.pow(2, (n + tr.root) / 12);

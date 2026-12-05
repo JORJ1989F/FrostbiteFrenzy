@@ -119,7 +119,8 @@ export function labelTexture(text: string, color = '#ffffff', w = 256, h = 64): 
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
-  g.font = 'bold 22px monospace';
+  const fs = Math.max(10, Math.min(22, Math.floor((w * 0.96) / (Math.max(1, text.length) * 0.62))));
+  g.font = `bold ${fs}px monospace`;
   g.textAlign = 'center';
   g.fillStyle = '#000'; g.fillText(text, w / 2 + 2, h / 2 + 10);
   g.fillStyle = color; g.fillText(text, w / 2, h / 2 + 8);
