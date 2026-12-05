@@ -44,6 +44,13 @@ export class Boss {
     }
     for (const sx of [-0.35, 0.35]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.1), glow(0xff3030)); e.position.set(sx, 3.75, 0.85); this.group.add(e); }
     for (const sx of [-1.9, 1.9]) { const a = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), mat('baron')); a.position.set(sx, 2.4, 0.3); this.arms.push(a); this.group.add(a); }
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.1, 6, 10), glow(0xffd23f)); crown.rotation.x = Math.PI / 2; crown.position.y = 4.3; this.group.add(crown);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const sp = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 4), glow(0xffd23f)); sp.position.set(Math.cos(a) * 0.7, 4.55, Math.sin(a) * 0.7); this.group.add(sp); }
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const r = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.0, 4), glow(0xbff0ff)); r.position.set(Math.cos(a) * 1.0, 2.9 + (i % 2) * 0.3, Math.sin(a) * 0.9 - 0.1); r.rotation.z = -Math.cos(a) * 0.9; r.rotation.x = Math.sin(a) * 0.9; this.group.add(r); }
+    for (const sx of [-1, 1]) { for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 4), glow(0xbff0ff)); f.position.set(sx * (1.9 + (k - 1) * 0.28), 2.0, 0.65); f.rotation.x = Math.PI / 2 + 0.2; this.group.add(f); } }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.1), flat(0x10131c)); mouth.position.set(0, 3.45, 0.88); this.group.add(mouth);
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), flat(0xeaf8ff)); t.rotation.x = Math.PI; t.position.set(-0.18 + i * 0.12, 3.5, 0.9); this.group.add(t); }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), glow(0xff3030)); gem.position.set(0, 1.2, 1.05); this.group.add(gem);
     const cape = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 0.1), flat(0x2a3a8a)); cape.position.set(0, 1.9, -0.8); this.group.add(cape);
     this.core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), glow(0xffd23f)); this.core.position.set(0, 2.2, 0.8); this.core.visible = false; this.group.add(this.core);
     this.aura = new THREE.Mesh(new THREE.TorusGeometry(3, 0.16, 4, 16), glow(0xffd23f)); this.aura.rotation.x = Math.PI / 2; this.aura.visible = false; world.scene.add(this.aura);

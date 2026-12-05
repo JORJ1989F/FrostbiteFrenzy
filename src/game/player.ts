@@ -48,6 +48,17 @@ export class Player {
     }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.46, 12), flat(0xff7a1a)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.7, 0.45); this.body.add(nose);
     for (let i = 0; i < 3; i++) { const bt = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat('coal')); bt.position.set(0, 0.5 + i * 0.28, 0.5 - i * 0.07); this.body.add(bt); }
+    const mouthMat = mat('coal');
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 1.5; const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 5), mouthMat); m.position.set(Math.sin(a) * 0.17, 1.58 + (Math.cos(a) - 1) * -0.12 - 0.03, 0.3 + Math.cos(a) * 0.04); this.body.add(m); }
+    for (const sx of [-1, 1]) {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.03), flat(0x5a3a22)); brow.position.set(sx * 0.12, 1.88, 0.3); brow.rotation.z = -sx * 0.25; this.body.add(brow);
+      const boot = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), flat(0x3a2a22)); boot.scale.set(1, 0.6, 1.4); boot.position.set(sx * 0.25, 0.08, 0.2); this.body.add(boot);
+      const muff = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), flat(0xc4202f)); muff.position.set(sx * 0.34, 1.76, 0); this.body.add(muff);
+      for (let f = 0; f < 3; f++) { const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.22, 5), flat(0x6a4224)); tw.position.set(sx * (0.98 + f * 0.04), 1.5 + f * 0.1 - 0.1, 0); tw.rotation.z = sx * (0.9 + (f - 1) * 0.6); this.body.add(tw); }
+    }
+    const band2 = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 18), flat(0x6a4224)); band2.rotation.x = Math.PI / 2; band2.position.y = 1.83; band2.visible = false; this.body.add(band2);
+    for (let i = 0; i < 2; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34 - i * 0.08, 0.05), mat('candy')); st.position.set(0.18 + i * 0.1, 1.2 - i * 0.04, 0.3 - i * 0.04); st.rotation.z = 0.2 + i * 0.25; this.body.add(st); }
+    for (let i = 0; i < 6; i++) { const fl = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), flat(0xeaf8ff)); const a = i * 1.05; fl.position.set(Math.cos(a) * 0.5, 0.35 + (i % 3) * 0.3, Math.sin(a) * 0.45); this.body.add(fl); }
     const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
     this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.95, 7), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
     this.armR = this.armL.clone(); this.armR.position.x = 0.6; this.armR.rotation.z = -0.9;

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4 - Sprite detail
+
+- Sir Flurry: mouth of coal, eyebrows, earmuffs, twig fingers, boots, scarf stripes, snowflake flecks.
+- Gingerbread, nutcracker and robot enemies: faces, icing trim, gumdrop buttons, epaulettes, boots, wheels, antennae, claws.
+- Frost Baron: crown, spiked back, ice fingers, teeth, chest gem.
+- Pickups: lights get sockets and sparkle cores, gifts get ribbons and lids, stars get five points and a bright core.
+
 ## v1.3 - Graphics tiers and 10x scenery
 
 - Six graphics tiers: Potato, Low, Medium, High, Ultra (default), Supercomputer. Each scales render resolution, MSAA, shadow map size, bloom, texture resolution, anisotropy, snow density, fog and scenery density.

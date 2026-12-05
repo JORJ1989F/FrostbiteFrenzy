@@ -213,6 +213,8 @@ export class World {
       this.haloTex[col] = hm;
     }
     const halo = new THREE.Sprite(hm); halo.scale.setScalar(1.6); m.add(halo);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.12, 6), flat(0x2a8a3a)); cap.position.y = 0.22; m.add(cap);
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), glow(0xffffff)); m.add(spark);
     this.collects.push({ kind: 'light', mesh: m, pos: new THREE.Vector3(x, y, z), taken: false, age: 0, bob: i * 0.7 });
     this.totalLights++;
   }
@@ -223,6 +225,11 @@ export class World {
     const g = new THREE.Group();
     const b = new THREE.Mesh(boxGeo(0.9, 0.9, 0.9), mat('gift')); g.add(b);
     for (const sx of [-0.18, 0.18]) { const bow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.2), glow(0xffd23f)); bow.position.set(sx, 0.55, 0); bow.rotation.z = sx * 3; g.add(bow); }
+    const rb1 = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.96, 0.16), glow(0xffd23f)); g.add(rb1);
+    const rb2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.96, 0.96), glow(0xffd23f)); g.add(rb2);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 1.0), flat(0xff5a6a)); lid.position.y = 0.42; g.add(lid);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0xffe680)); knot.position.y = 0.52; g.add(knot);
+    for (const s of [-1, 1]) { const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.04), glow(0xffd23f)); tail.position.set(s * 0.12, 0.35, 0.2); tail.rotation.z = s * 0.5; g.add(tail); }
     g.position.set(x, y + 0.6, z); this.scene.add(g);
     this.collects.push({ kind: 'gift', mesh: g, pos: g.position.clone(), taken: false, age: 0, bob: x + z });
     this.totalGifts++;
@@ -230,6 +237,8 @@ export class World {
   starPickup(x: number, y: number, z: number) {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.75), glow(0xffd23f));
     m.scale.z = 0.5; m.position.set(x, y + 1, z); this.scene.add(m);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; const pt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 4), glow(0xffe680)); pt.position.set(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0); pt.rotation.z = a - Math.PI / 2; m.add(pt); }
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), glow(0xffffff)); m.add(core);
     this.collects.push({ kind: 'star', mesh: m, pos: m.position.clone(), taken: false, age: 0, bob: 0 });
     this.hasStar = true;
   }
@@ -244,6 +253,20 @@ export class World {
       const armR = armL.clone(); armR.position.x = 0.7; g.add(armR);
       for (const s of [-0.28, 0.28]) { const leg = new THREE.Mesh(boxGeo(0.35, 0.4, 0.4), mat('ginger')); leg.position.set(s, 0.2, 0); g.add(leg); }
       const btn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), glow(0xff3b3b)); btn.position.set(0, 0.9, 0.28); g.add(btn);
+      const icing = flat(0xfff4e8);
+      for (const s of [-1, 1]) {
+        const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), flat(0xffffff)); eyeW.position.set(s * 0.18, 1.62, 0.24); g.add(eyeW);
+        const pup = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), flat(0x111118)); pup.position.set(s * 0.18, 1.62, 0.33); g.add(pup);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), icing); brow.position.set(s * 0.18, 1.78, 0.25); brow.rotation.z = -s * 0.4; g.add(brow);
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.38), icing); cuff.position.set(s * 0.7, 0.55, 0); g.add(cuff);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat('ginger')); hand.position.set(s * 0.7, 0.4, 0); g.add(hand);
+        const sock = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.43), icing); sock.position.set(s * 0.28, 0.38, 0); g.add(sock);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), mat('ginger')); ear.position.set(s * 0.32, 1.98, 0); g.add(ear);
+      }
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.05), flat(0x4a1c10)); mouth.position.set(0, 1.4, 0.24); g.add(mouth);
+      for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), glow([0x3bff7a, 0xffd23f, 0x3bb4ff][i])); d.position.set(-0.3 + i * 0.3, 0.45, 0.27); g.add(d); }
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 14), icing); collar.rotation.x = Math.PI / 2; collar.position.y = 1.22; g.add(collar);
+      const zig = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), icing); zig.position.set(0, 1.05, 0.27); g.add(zig);
       speed = 2.2; r = 0.6; h = 1.9;
     } else if (kind === 'nut') {
       const coat = new THREE.Mesh(boxGeo(1.1, 1.5, 0.8), flat(0xc4202f)); coat.position.y = 1; g.add(coat);
@@ -253,12 +276,40 @@ export class World {
       for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.06), glow(0xffd23f)); b.position.set(0, 1.5 - i * 0.4, 0.42); g.add(b); }
       const legs = new THREE.Mesh(boxGeo(0.9, 0.6, 0.6), flat(0xf4f4f4)); legs.position.y = 0.3; g.add(legs);
       const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), glow(0xdde6f5)); sword.position.set(0.8, 1.2, 0.2); g.add(sword);
+      const gold = glow(0xffd23f);
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), flat(0x111118)); eye.position.set(s * 0.16, 2.12, 0.36); g.add(eye);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), flat(0x3a2210)); brow.position.set(s * 0.16, 2.24, 0.38); brow.rotation.z = -s * 0.35; g.add(brow);
+        const epa = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), gold); epa.position.set(s * 0.62, 1.78, 0); g.add(epa);
+        const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.4, 6), gold); fringe.position.set(s * 0.62, 1.5, 0); g.add(fringe);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.7), flat(0x1b1b22)); boot.position.set(s * 0.25, 0.1, 0.05); g.add(boot);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.0, 0.3), flat(0xc4202f)); arm.position.set(s * 0.72, 1.1, 0.05); g.add(arm);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), flat(0xffffff)); glove.position.set(s * 0.72, 0.55, 0.05); g.add(glove);
+      }
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.3), flat(0xe0a870)); jaw.position.set(0, 1.85, 0.3); g.add(jaw);
+      const teeth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.05), flat(0xffffff)); teeth.position.set(0, 1.9, 0.46); g.add(teeth);
+      const stache = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.08), flat(0xffffff)); stache.position.set(0, 2.0, 0.42); g.add(stache);
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.6, 6), glow(0xff3b3b)); plume.position.set(0, 3.35, 0); g.add(plume);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.12, 0.84), flat(0x1b1b22)); belt.position.y = 0.75; g.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.06), gold); buckle.position.set(0, 0.75, 0.44); g.add(buckle);
       speed = 1.5; r = 0.75; h = 3.1;
     } else {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 8), mat('toy')); body.position.y = 0.6; g.add(body);
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.6), flat(0xffcc1a)); head.position.y = 1.35; g.add(head);
       const eye = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.06), glow(0xff3b3b)); eye.position.set(0, 1.4, 0.32); g.add(eye);
       const key = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 0.15), flat(0xc0c8d8)); key.name = 'key'; key.position.set(0, 0.7, -0.6); g.add(key);
+      for (const s of [-1, 1]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), flat(0x1b1b22)); wheel.rotation.z = Math.PI / 2; wheel.position.set(s * 0.52, 0.22, 0.2); g.add(wheel);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 8), flat(0xc0c8d8)); hub.rotation.z = Math.PI / 2; hub.position.set(s * 0.52, 0.22, 0.2); g.add(hub);
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 5), flat(0xc0c8d8)); ant.position.set(s * 0.2, 1.8, 0); g.add(ant);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), glow(0xff3b3b)); tip.position.set(s * 0.2, 2.02, 0); g.add(tip);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), flat(0xc0c8d8)); arm.position.set(s * 0.65, 0.75, 0); g.add(arm);
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 4), flat(0xff7a1a)); claw.rotation.x = Math.PI; claw.position.set(s * 0.65, 0.4, 0); g.add(claw);
+      }
+      for (let i = 0; i < 4; i++) { const rv = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), flat(0xc0c8d8)); const a = i * Math.PI / 2 + 0.4; rv.position.set(Math.cos(a) * 0.5, 0.95, Math.sin(a) * 0.5); g.add(rv); }
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.12, 8), glow(0xffd23f)); stripe.position.y = 0.6; g.add(stripe);
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.05), flat(0x1b1b22)); grille.position.set(0, 1.22, 0.33); g.add(grille);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.12, 8), flat(0xff3b3b)); cap.position.y = 1.68; g.add(cap);
       speed = 2.4; r = 0.55; h = 1.7;
     }
     g.position.set(x, y, z); this.scene.add(g);
