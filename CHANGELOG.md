@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0 - Sprite polish
+
+- Sir Flurry: wind-packed snow lumps and pressed seams, carrot ridges, scarf knot with striped, fringed tails, lashes, freckles, boot soles, hat buckle, felt fuzz and extra holly.
+- New animation: blinking, idle breathing, a lean and bounce while running, swinging arms, arms up in the air, a gentle hat sway.
+- Particles: sparkle-shaped bursts and six-arm snowflakes for the falling snow, replacing plain dots.
+
 ## v1.9 - iOS-style UI, square corners
 
 1. Every corner in the app is square (global rule), including buttons, chips, bars, switches and touch controls.

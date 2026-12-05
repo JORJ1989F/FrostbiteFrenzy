@@ -3,6 +3,7 @@ import { mat, flat, glow, gfx } from '../engine/materials';
 import type { Input } from '../engine/input';
 import type { World } from './world';
 import type { Solid, V3 } from './types';
+import { Builder } from './objdetail';
 
 const RUN = 7.5;
 const GRAV = 34;
@@ -34,6 +35,8 @@ export class Player {
   private tails: THREE.Mesh[] = [];
   private shieldMesh: THREE.Mesh;
   private world!: World;
+  private lids: THREE.Mesh[] = [];
+  private blinkT = 2.5; private idleT = 0;
 
   constructor(private ev: { sfx(n: string, a?: number): void; shake(v: number): void; msg(t: string, s?: number): void; flash(c: string): void }) {
     const snow = mat('snow');
@@ -59,6 +62,31 @@ export class Player {
     const band2 = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 6, 18), flat(0x6a4224)); band2.rotation.x = Math.PI / 2; band2.position.y = 1.83; band2.visible = false; this.body.add(band2);
     for (let i = 0; i < 2; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34 - i * 0.08, 0.05), mat('candy')); st.position.set(0.18 + i * 0.1, 1.2 - i * 0.04, 0.3 - i * 0.04); st.rotation.z = 0.2 + i * 0.25; this.body.add(st); }
     for (let i = 0; i < 6; i++) { const fl = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), flat(0xeaf8ff)); const a = i * 1.05; fl.position.set(Math.cos(a) * 0.5, 0.35 + (i % 3) * 0.3, Math.sin(a) * 0.45); this.body.add(fl); }
+    // ---- extra hero detail, merged into single draw calls ----
+    const d = new Builder(); const W = 0xffffff, W2 = 0xe6f1fc;
+    for (let i = 0; i < 46; i++) { // snow lumps, wind-packed texture on the three balls
+      const ball = i % 3, R = [0.55, 0.42, 0.33][ball], cy = [0.55, 1.2, 1.7][ball];
+      const u = ((i * 0.618) % 1) * 2 - 1, a = i * 2.399, q = Math.sqrt(1 - u * u);
+      d.sph(0.035 + (i % 4) * 0.012, Math.cos(a) * q * R * 0.99, cy + u * R * 0.99, Math.sin(a) * q * R * 0.99, i % 2 ? W : W2, 0.7, 5);
+    }
+    for (let i = 0; i < 3; i++) d.tor(0.5 - i * 0.07, 0.025, 0, 0.98 + i * 0.12, 0, W2, Math.PI / 2, 14); // pressed seams
+    for (let i = 0; i < 4; i++) d.tor(0.075 - i * 0.012, 0.012, 0, 1.7, 0.2 + i * 0.075, 0xe0600f, 0, 8);          // carrot ridges
+    for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 1.8; d.box(0.05, 0.02, 0.08, Math.sin(a) * 0.42, 1.43 + Math.cos(a) * 0.0, Math.cos(a) * 0.42, 0xffffff, a); } // scarf stripes
+    d.box(0.2, 0.2, 0.14, 0.22, 1.36, 0.28, 0xc4202f, -0.2);                                                       // scarf knot
+    for (let i = 0; i < 2; i++) { const x = 0.2 + i * 0.1; d.box(0.12, 0.42 - i * 0.1, 0.05, x, 1.1 - i * 0.05, 0.36, i ? 0xffffff : 0xc4202f, 0, 0.15 + i * 0.3); for (let f = 0; f < 3; f++) d.box(0.02, 0.07, 0.02, x - 0.04 + f * 0.04, 0.9 - i * 0.12, 0.38, 0xffe08a, 0, 0.15 + i * 0.3); }
+    for (const sx of [-1, 1]) { d.cyl(0.025, 0.025, 0.1, sx * 0.17, 1.8, 0.29, 0x111118, 5, Math.PI / 2); d.box(0.1, 0.02, 0.02, sx * 0.12, 1.6, 0.31, 0x2a1a12, 0, -sx * 0.5); } // lash + smile dimples
+    for (let i = 0; i < 3; i++) d.sph(0.012, -0.05 + i * 0.05, 1.6, 0.33, 0x2a1a12, 1, 4);                           // freckles
+    for (let i = 0; i < 9; i++) d.box(0.06, 0.03, 0.03, Math.cos(i / 9 * 6.28) * 0.31, 0.04, Math.sin(i / 9 * 6.28) * 0.31, 0x3a2a22);  // boot soles
+    const detail = d.build(true); if (detail) this.body.add(detail);
+    const hd = new Builder();
+    hd.tor(0.255, 0.012, 0, 0.0, 0, 0x555566, Math.PI / 2, 14); hd.box(0.1, 0.07, 0.03, 0, 0.08, 0.255, 0xffd23f); hd.box(0.06, 0.04, 0.035, 0, 0.08, 0.26, 0x111118); // buckle
+    for (let i = 0; i < 5; i++) hd.sph(0.02, Math.cos(i * 1.2) * 0.2, 0.38, Math.sin(i * 1.2) * 0.2, 0x2a2a34, 0.6, 4);                      // felt fuzz
+    hd.sph(0.05, 0.28, 0.14, 0.02, 0xff2a2a, 1, 5); hd.sph(0.05, 0.31, 0.1, -0.05, 0xff2a2a, 1, 5);                                          // extra berries
+    for (let i = 0; i < 3; i++) hd.cone(0.04, 0.16, 0.25 + i * 0.03, 0.16, 0.05 - i * 0.05, 0x1fae5a, 4, 0, -1.4 + i * 0.5);                 // holly
+    const hdm = hd.build(true); if (hdm) this.hatMesh.add(hdm);
+    for (const sx of [-1, 1]) { // eyelids for blinking
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.067, 8, 6), mat('snow')); lid.position.set(sx * 0.12, 1.78, 0.29); lid.visible = false; this.body.add(lid); this.lids.push(lid);
+    }
     const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
     this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.95, 7), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
     this.armR = this.armL.clone(); this.armR.position.x = 0.6; this.armR.rotation.z = -0.9;
@@ -246,8 +274,21 @@ export class Player {
     this.body.scale.set(1 - stretch * 0.5 + sq * 0.5 - pnd * 0.4, (1 + stretch - sq + pnd) * melt, 1 - stretch * 0.5 + sq * 0.5 - pnd * 0.4);
     this.hatMesh.visible = this.hat;
     const spinning = this.spinT > 0;
-    this.armL.rotation.z = spinning ? 1.5 : 0.9 + Math.sin(t * 8) * 0.1 * Math.hypot(this.vel.x, this.vel.z) / RUN;
-    this.armR.rotation.z = spinning ? -1.5 : -0.9 - Math.sin(t * 8) * 0.1 * Math.hypot(this.vel.x, this.vel.z) / RUN;
+    const spd = Math.hypot(this.vel.x, this.vel.z) / RUN;
+    // blink, idle breathing and a lean into the run
+    this.blinkT -= dt; if (this.blinkT < -0.14) this.blinkT = 2 + Math.random() * 3;
+    for (const l of this.lids) l.visible = this.blinkT < 0 && !this.dead;
+    this.idleT += dt * (spd < 0.05 ? 1 : 0);
+    if (spd < 0.05 && this.ground && !spinning) { const br = Math.sin(this.idleT * 2.2); this.body.scale.x *= 1 + br * 0.012; this.body.scale.z *= 1 + br * 0.012; this.body.scale.y *= 1 - br * 0.012; this.hatMesh.rotation.z = Math.sin(this.idleT * 1.1) * 0.03; }
+    else this.hatMesh.rotation.z = 0;
+    this.body.rotation.x += (Math.min(0.22, spd * 0.2) - this.body.rotation.x) * Math.min(1, dt * 10);
+    this.body.rotation.z = this.ground && spd > 0.3 ? Math.sin(t * 14) * 0.04 * spd : 0;
+    this.body.position.y = this.ground && spd > 0.3 ? Math.abs(Math.sin(t * 14)) * 0.06 * spd : 0;
+    const air = !this.ground && !spinning;
+    this.armL.rotation.z = spinning ? 1.5 : air ? 2.0 + Math.sin(t * 10) * 0.08 : 0.9 + Math.sin(t * 14) * 0.35 * spd;
+    this.armR.rotation.z = spinning ? -1.5 : air ? -2.0 - Math.sin(t * 10) * 0.08 : -0.9 - Math.sin(t * 14 + 3.14) * 0.35 * spd;
+    this.armL.rotation.x = spinning || air ? 0 : Math.sin(t * 14) * 0.5 * spd;
+    this.armR.rotation.x = spinning || air ? 0 : -Math.sin(t * 14) * 0.5 * spd;
     this.shieldMesh.visible = this.shield; this.shieldMesh.rotation.z = t * 4;
     g.visible = this.inv > 0 ? Math.floor(t * 20) % 2 === 0 : true;
     // scarf tail follows with lag
