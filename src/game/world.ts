@@ -7,6 +7,7 @@ import type { Player } from './player';
 import type { Boss } from './boss';
 import type { CrateState, Events, Kind, LevelMeta, Move, MoveSpec, Solid, V3, Zone } from './types';
 import { sprite } from './decor';
+import { plushCat, jackBox, snowBeast } from './enemies2';
 import { platformTrim, crateTrim, springTrim, goalTrim, boulderTrim, hazardTrim } from './objdetail';
 
 const TOP: Record<Kind, string> = { snow: 'snow', ice: 'ice', candy: 'candy', mint: 'mint', wood: 'wood', metal: 'metal', conv: 'conveyor', brick: 'brick', roof: 'snow', ginger: 'ginger' };
@@ -16,7 +17,7 @@ const LIGHT_COLORS = [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0];
 
 export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat' | 'cocoa'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number }
 export interface Enemy {
-  kind: 'ginger' | 'nut' | 'wind'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
+  kind: 'ginger' | 'nut' | 'wind' | 'plush' | 'jack' | 'yeti'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
   min: number; max: number; zmin: number; zmax: number; speed: number;
   state: 'patrol' | 'chase' | 'stunned' | 'dead'; t: number; r: number; h: number; face: number;
   dying?: number; shadow?: THREE.Mesh;
@@ -254,7 +255,7 @@ export class World {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 0.45), mat('gingerface')); head.position.y = 1.55; g.add(head);
       const armL = new THREE.Mesh(boxGeo(0.35, 0.8, 0.35), mat('ginger')); armL.position.set(-0.7, 0.9, 0); g.add(armL);
       const armR = armL.clone(); armR.position.x = 0.7; g.add(armR);
-      for (const s of [-0.28, 0.28]) { const leg = new THREE.Mesh(boxGeo(0.35, 0.4, 0.4), mat('ginger')); leg.position.set(s, 0.2, 0); g.add(leg); }
+      for (const s of [-0.28, 0.28]) { const leg = new THREE.Mesh(boxGeo(0.35, 0.4, 0.4), mat('ginger')); leg.position.set(s, 0.2, 0); leg.name = s < 0 ? 'legA' : 'legB'; g.add(leg); }
       const btn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), glow(0xff3b3b)); btn.position.set(0, 0.9, 0.28); g.add(btn);
       const icing = flat(0xfff4e8);
       for (const s of [-1, 1]) {
@@ -271,6 +272,12 @@ export class World {
       const collar = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 14), icing); collar.rotation.x = Math.PI / 2; collar.position.y = 1.22; g.add(collar);
       const zig = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), icing); zig.position.set(0, 1.05, 0.27); g.add(zig);
       speed = 2.2; r = 0.6; h = 1.9;
+    } else if (kind === 'plush' || kind === 'jack' || kind === 'yeti') {
+      const parts = kind === 'plush' ? plushCat() : kind === 'jack' ? jackBox() : snowBeast();
+      if (parts.body) g.add(parts.body);
+      if (parts.legA) { parts.legA.name = 'legA'; g.add(parts.legA); }
+      if (parts.legB) { parts.legB.name = 'legB'; g.add(parts.legB); }
+      if (kind === 'plush') { speed = 2.0; r = 0.7; h = 2.2; } else if (kind === 'jack') { speed = 1.8; r = 0.6; h = 3.7; } else { speed = 1.4; r = 1.1; h = 4.2; }
     } else if (kind === 'nut') {
       const coat = new THREE.Mesh(boxGeo(1.1, 1.5, 0.8), flat(0xc4202f)); coat.position.y = 1; g.add(coat);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), flat(0xf1c08a)); head.position.y = 2.05; g.add(head);
@@ -285,7 +292,7 @@ export class World {
         const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), flat(0x3a2210)); brow.position.set(s * 0.16, 2.24, 0.38); brow.rotation.z = -s * 0.35; g.add(brow);
         const epa = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), gold); epa.position.set(s * 0.62, 1.78, 0); g.add(epa);
         const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.4, 6), gold); fringe.position.set(s * 0.62, 1.5, 0); g.add(fringe);
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.7), flat(0x1b1b22)); boot.position.set(s * 0.25, 0.1, 0.05); g.add(boot);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.7), flat(0x1b1b22)); boot.position.set(s * 0.25, 0.1, 0.05); boot.name = s < 0 ? 'legA' : 'legB'; g.add(boot);
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.0, 0.3), flat(0xc4202f)); arm.position.set(s * 0.72, 1.1, 0.05); g.add(arm);
         const glove = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), flat(0xffffff)); glove.position.set(s * 0.72, 0.55, 0.05); g.add(glove);
       }
@@ -302,7 +309,7 @@ export class World {
       const eye = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.06), glow(0xff3b3b)); eye.position.set(0, 1.4, 0.32); g.add(eye);
       const key = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.15, 0.15), flat(0xc0c8d8)); key.name = 'key'; key.position.set(0, 0.7, -0.6); g.add(key);
       for (const s of [-1, 1]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), flat(0x1b1b22)); wheel.rotation.z = Math.PI / 2; wheel.position.set(s * 0.52, 0.22, 0.2); g.add(wheel);
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), flat(0x1b1b22)); wheel.rotation.z = Math.PI / 2; wheel.position.set(s * 0.52, 0.22, 0.2); wheel.name = 'wheel'; g.add(wheel);
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 8), flat(0xc0c8d8)); hub.rotation.z = Math.PI / 2; hub.position.set(s * 0.52, 0.22, 0.2); g.add(hub);
         const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 5), flat(0xc0c8d8)); ant.position.set(s * 0.2, 1.8, 0); g.add(ant);
         const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), glow(0xff3b3b)); tip.position.set(s * 0.2, 2.02, 0); g.add(tip);
@@ -315,6 +322,7 @@ export class World {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.12, 8), flat(0xff3b3b)); cap.position.y = 1.68; g.add(cap);
       speed = 2.4; r = 0.55; h = 1.7;
     }
+    { const rig = new THREE.Group(); rig.name = 'rig'; for (const ch of [...g.children]) rig.add(ch); g.add(rig); }
     g.position.set(x, y, z); this.scene.add(g);
     const shadow = this.makeShadow(r * 1.1); shadow.position.set(x, y + 0.03, z);
     const axis = o.axis ?? 'x', range = o.range ?? 3, zr = o.zrange ?? range;
@@ -557,7 +565,25 @@ export class World {
       }
       e.mesh.rotation.y = e.face;
       const bob = Math.abs(Math.sin(e.t * (e.state === 'chase' ? 14 : 6))) * 0.12;
-      e.mesh.children[0].position.y = (e.kind === 'ginger' ? 0.75 : e.kind === 'nut' ? 1 : 0.6) + bob;
+      // snap to the surface underneath so nothing sinks into or floats above the floor
+      const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.7);
+      if (gh > -9000) e.pos.y += (gh - e.pos.y) * Math.min(1, dt * 18);
+      const rig = e.mesh.getObjectByName('rig')!;
+      const chase = e.state === 'chase', w = e.t * (chase ? 14 : e.kind === 'nut' ? 5 : 8);
+      const sn = Math.sin(w), as = Math.abs(sn);
+      if (e.kind === 'wind') {
+        rig.position.y = as * 0.05; rig.rotation.x = chase ? 0.25 : 0.05; rig.rotation.z = Math.sin(w * 0.5) * 0.05;
+        e.mesh.traverse((o) => { if (o.name === 'wheel') o.rotation.x += dt * (chase ? 14 : 6); });
+        rig.scale.set(1, 1 + Math.sin(w * 2) * 0.02, 1);
+      } else {
+        rig.position.y = e.kind === 'jack' ? Math.pow(as, 0.6) * 0.9 : as * (e.kind === 'nut' || e.kind === 'yeti' ? 0.07 : 0.12);       // step bounce
+        rig.rotation.z = sn * (e.kind === 'nut' ? 0.035 : 0.09);       // waddle
+        rig.rotation.x = chase ? 0.18 : 0.04 + as * 0.03;              // lean into movement
+        rig.scale.set(1 + (1 - as) * 0.03, 1 - (1 - as) * 0.04 + as * 0.02, 1 + (1 - as) * 0.03); // squash and stretch
+        const a = e.mesh.getObjectByName('legA'), b = e.mesh.getObjectByName('legB');
+        if (a) { a.position.y = Math.max(0, sn) * 0.16 + (a.userData.y0 ??= a.position.y); a.position.z = sn * 0.12; }
+        if (b) { b.position.y = Math.max(0, -sn) * 0.16 + (b.userData.y0 ??= b.position.y); b.position.z = -sn * 0.12; }
+      }
       const key = e.mesh.getObjectByName('key'); if (key) key.rotation.z = e.t * 8;
     }
   }
@@ -566,7 +592,7 @@ export class World {
     e.state = 'dead'; e.dying = 0.25;
     if (e.shadow) this.scene.remove(e.shadow);
     this.registerHit(e.pos.clone().add(new THREE.Vector3(0, 1.5, 0)));
-    this.particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), e.kind === 'ginger' ? 0xb56a2c : e.kind === 'nut' ? 0xc4202f : 0xffcc1a, 16, 5, 3);
+    this.particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), e.kind === 'ginger' ? 0xb56a2c : e.kind === 'nut' ? 0xc4202f : e.kind === 'plush' ? 0xf08a24 : e.kind === 'jack' ? 0xff3b5c : e.kind === 'yeti' ? 0xe9f2fb : 0xffcc1a, 16, 5, 3);
     this.ev.sfx('stomp');
   }
 
@@ -736,7 +762,7 @@ export class World {
     for (const e of this.enemies) {
       if (e.state === 'dead') continue;
       if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 2.8 && Math.abs(e.pos.y - p.pos.y) < 2) {
-        if (e.kind === 'nut') { e.state = 'stunned'; e.t = 0; this.ev.sfx('stomp'); } else this.killEnemy(e);
+        if (e.kind === 'nut' || e.kind === 'yeti') { e.state = 'stunned'; e.t = 0; this.ev.sfx('stomp'); } else this.killEnemy(e);
       }
     }
   }

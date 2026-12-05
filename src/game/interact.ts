@@ -53,7 +53,7 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
     const dist = Math.hypot(dx, dz);
     const vOverlap = p.pos.y < e.pos.y + e.h && p.pos.y + p.h > e.pos.y;
     if (p.spinT > 0 && dist < 2.3 && Math.abs(p.pos.y - e.pos.y) < 2) {
-      if (e.kind === 'nut') { if (e.state !== 'stunned') { e.state = 'stunned'; e.t = 0; w.ev.sfx('stomp'); w.particles.burst(e.pos, 0xffd23f, 6, 3, 2); } }
+      if (e.kind === 'nut' || e.kind === 'yeti') { if (e.state !== 'stunned') { e.state = 'stunned'; e.t = 0; w.ev.sfx('stomp'); w.particles.burst(e.pos, 0xffd23f, 6, 3, 2); } }
       else w.killEnemy(e);
       continue;
     }

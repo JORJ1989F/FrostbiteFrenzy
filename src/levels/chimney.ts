@@ -16,7 +16,7 @@ export function buildChimney(w: World) {
   // roof 2
   w.plat(0, 0, 20, 8, 12, 'roof'); chim(-2, 0, 20); w.lightLine(2.5, 1, 15, 2.5, 1, 25, 5); w.gift(3.2, 0, 17);
   // roof 3
-  w.plat(0, 0, 33, 8, 10, 'roof'); w.crate(-2, 0, 31, 'orn'); w.crate(2, 0, 31, 'orn'); w.enemy('ginger', 0, 0, 36, { axis: 'x', range: 2.5 }); w.gift(-3, 0, 36);
+  w.plat(0, 0, 33, 8, 10, 'roof'); w.crate(-2, 0, 31, 'orn'); w.crate(2, 0, 31, 'orn'); w.enemy('plush', 0, 0, 36, { axis: 'x', range: 2.5 }); w.gift(-3, 0, 36);
   w.plat(-5.8, 1.4, 31, 2.4, 2.4, 'mint'); w.plat(-5.8, 2.8, 35.5, 2.4, 2.4, 'mint'); w.starPickup(-5.8, 2.8, 35.5);
   // roof 4 (up)
   w.plat(0, 1.5, 45, 8, 10, 'roof'); w.hazard('fire', -2.5, 1.5, 45, 2.5, 1.4, 2.5); chim(2.7, 1.5, 45); w.lightLine(0, 2.6, 41, 0, 2.6, 49, 4);
@@ -25,7 +25,7 @@ export function buildChimney(w: World) {
   w.spring(-3.5, 3, 118); w.lightLine(-3.5, 8, 118, -3.5, 11, 118, 3);
   w.lightLine(0, 4.2, 176, 0, 4.2, 187, 6); w.lightLine(0, 4, 20, 0, 4, 28, 4); w.crate(-3, 1.5, 61, 'orn');
   // roof 6
-  w.plat(0, 3, 71, 8, 10, 'roof'); w.enemy('ginger', 0, 3, 71, { axis: 'x', range: 2.8 }); w.gift(3, 3, 74);
+  w.plat(0, 3, 71, 8, 10, 'roof'); w.enemy('jack', 0, 3, 71, { axis: 'x', range: 2.8 }); w.gift(3, 3, 74);
   // chimney tops
   [[0, 80.5], [2, 86], [-2, 91.5], [0, 97]].forEach(([x, z], i) => { w.plat(x, 3, z, 3, 3, 'brick', { crumble: i >= 1 }); w.light(x, 4.4, z); });
   // big roof

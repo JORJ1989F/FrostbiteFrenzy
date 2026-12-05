@@ -26,8 +26,8 @@ export class Builder {
   sph(r: number, x: number, y: number, z: number, c: number, sy = 1, seg = 6) { this.add(new THREE.SphereGeometry(r, seg, Math.max(3, seg - 2)), x, y, z, c, 0, 0, 0, 1, sy, 1); }
   tor(r: number, t: number, x: number, y: number, z: number, c: number, rx = Math.PI / 2, seg = 12) { this.add(new THREE.TorusGeometry(r, t, 5, seg), x, y, z, c, rx, 0, 0); }
   oct(r: number, x: number, y: number, z: number, c: number) { this.add(new THREE.OctahedronGeometry(r), x, y, z, c); }
-  build(): THREE.Mesh | null {
-    if (!this.count || Q.detail < 0.3) return null;
+  build(force = false): THREE.Mesh | null {
+    if (!this.count || (!force && Q.detail < 0.3)) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));

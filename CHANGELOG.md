@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7 - Enemy overhaul
+
+- Enemies now snap to the surface they stand on, so none sink into or hover above floors and roofs.
+- New walk animation for every enemy: step bounce, waddle, lean when chasing, squash and stretch, alternating legs, rolling wheels. Previously only the body moved and the detail pieces stayed behind.
+- Three new enemies built from hundreds of faceted parts: a striped plush cat (stitched seams, button eyes), a spring-loaded jack-in-the-box clown, and a horned snow beast (stunned by stomps like the nutcracker).
+- Placed in the candy and chimney levels.
+
 ## v1.6 - Object detail
 
 - Every platform gets per-material trim (snow blobs and shingles, ice crystals and cracks, candy stripes and gumdrops, wood seams and nails, metal rivets and hazard stripes, brick caps, gingerbread icing), merged into a single draw call each.
