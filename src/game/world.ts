@@ -7,6 +7,7 @@ import type { Player } from './player';
 import type { Boss } from './boss';
 import type { CrateState, Events, Kind, LevelMeta, Move, MoveSpec, Solid, V3, Zone } from './types';
 import { sprite } from './decor';
+import { platformTrim, crateTrim, springTrim, goalTrim, boulderTrim, hazardTrim } from './objdetail';
 
 const TOP: Record<Kind, string> = { snow: 'snow', ice: 'ice', candy: 'candy', mint: 'mint', wood: 'wood', metal: 'metal', conv: 'conveyor', brick: 'brick', roof: 'snow', ginger: 'ginger' };
 const SIDE: Record<Kind, string> = { snow: 'snowside', ice: 'ice', candy: 'candy', mint: 'mint', wood: 'wood', metal: 'metal', conv: 'metal', brick: 'brick', roof: 'brick', ginger: 'ginger' };
@@ -160,6 +161,7 @@ export class World {
     const c = new THREE.Vector3(x, topY - h / 2, z);
     mesh.position.copy(c);
     this.scene.add(mesh);
+    { const tr = platformTrim(o.conv ? 'conv' : kind, w, h, d); if (tr) mesh.add(tr); }
     const s: Solid = {
       kind, c, s: new THREE.Vector3(w, h, d), min: new THREE.Vector3(), max: new THREE.Vector3(), base: c.clone(), d: new THREE.Vector3(), mesh, conv: o.conv, scroll,
     };
@@ -183,6 +185,7 @@ export class World {
     const m = new THREE.Mesh(boxGeo(size, size, size), mat(CRATE_TEX[type]));
     const c = new THREE.Vector3(x, y + size / 2, z);
     m.position.copy(c); this.scene.add(m);
+    { const tr = crateTrim(type, size); if (tr) m.add(tr); }
     const st: CrateState = { type, fuse: -1, broken: false, active: false };
     const s: Solid = { kind: 'crate', c, s: new THREE.Vector3(size, size, size), min: new THREE.Vector3(), max: new THREE.Vector3(), base: c.clone(), d: new THREE.Vector3(), mesh: m, crate: st };
     this.updateBounds(s); this.solids.push(s);
@@ -339,6 +342,7 @@ export class World {
       const b = new THREE.Mesh(boxGeo(w, h, d), mat('toy')); g.add(b);
       const rod = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12, 0.4), flat(0x8d99ae)); rod.position.y = h / 2 + 6; g.add(rod);
     }
+    { const tr = hazardTrim(kind, w, h, d); if (tr) g.add(tr); }
     const c = new THREE.Vector3(x, y + h / 2, z);
     g.position.set(x, y + (kind === 'piston' ? h / 2 : 0), z);
     this.scene.add(g);
@@ -364,6 +368,7 @@ export class World {
     const field = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
     field.position.y = 2.4; g.add(field);
     const lab = sprite('FINISH', '#ffd23f', 5); lab.position.y = 7.2; g.add(lab);
+    { const tr = goalTrim(); if (tr) g.add(tr); }
     g.position.set(x, y, z); g.rotation.y = rotY; this.scene.add(g);
     this.goal = { pos: new THREE.Vector3(x, y + 1, z), r: 2.6, mesh: g };
   }
@@ -372,6 +377,7 @@ export class World {
     const r = 3.4;
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat('snow'));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.98, 0.3, 4, 12), mat('candy')); m.add(ring);
+    { const tr = boulderTrim(r); if (tr) m.add(tr); }
     this.scene.add(m);
     this.boulder = { mesh: m, z: startZ - 15, x, speed: v0, r, startOffset: 15, v0, v1, startZ, endZ };
     m.position.set(x, r - 0.5, startZ - 15);
@@ -700,6 +706,7 @@ export class World {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 0.25, 8), mat('metal')); base.position.y = 0.12; g.add(base);
     const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 6), flat(0xc0c8d8)); coil.name = 'coil'; coil.position.y = 0.4; g.add(coil);
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.14, 8), mat('candy')); top.name = 'top'; top.position.y = 0.65; g.add(top);
+    { const tr = springTrim(); if (tr) g.add(tr); }
     g.position.set(x, y, z); this.scene.add(g);
     this.springs.push({ pos: new THREE.Vector3(x, y, z), mesh: g, power, anim: 0 });
   }

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6 - Object detail
+
+- Every platform gets per-material trim (snow blobs and shingles, ice crystals and cracks, candy stripes and gumdrops, wood seams and nails, metal rivets and hazard stripes, brick caps, gingerbread icing), merged into a single draw call each.
+- Crates get brackets, bolts and per-type emblems; springs get real coils and studs; the finish gate gets striped posts, bunting and bulbs; the boulder gets ice spikes and rocks; hazards get logs, embers, base plates and warning stripes.
+- Detail scales with the graphics tier and is skipped on Potato.
+
 ## v1.5 - Mobile mode
 
 - Touch controls on phones and tablets: floating left-thumb stick, JUMP / SPIN / ROLL buttons, pause button, multi-touch.
