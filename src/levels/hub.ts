@@ -4,7 +4,7 @@ import { mat, glow } from '../engine/materials';
 import { tree, cane, present, house, lamp, sprite, lightString, backdrop, snowman, mound, ground } from '../game/decor';
 import { IS_TOUCH as T } from '../engine/touch';
 
-export interface HubStatus { [id: string]: { done: boolean; pct: number; star: boolean } }
+export interface HubStatus { [id: string]: { done: boolean; pct: number; star: boolean; best?: number } }
 
 export function buildHub(w: World, st: HubStatus) {
   w.setMeta({
@@ -65,7 +65,7 @@ export function buildHub(w: World, st: HubStatus) {
     const s = st[d.id];
     const text = locked ? `${d.name} (LOCKED)` : d.name;
     const lab = sprite(text, locked ? '#9aa8c8' : '#ffffff', 8); lab.position.y = 4.9; g.add(lab);
-    const sub = d.id === 'boss' ? (locked ? 'Clear all 3 levels' : s?.done ? 'DEFEATED ★' : 'FINAL BOSS') : s?.done ? `${s.pct}%${s.star ? ' ★' : ''}` : 'New';
+    const sub = d.id === 'boss' ? (locked ? 'Clear all 3 levels' : s?.done ? 'DEFEATED ★' : 'FINAL BOSS') : s?.done ? `${'★'.repeat(s.pct >= 90 ? 3 : s.pct >= 60 ? 2 : 1)}  ${s.pct}%${s.star ? ' +gold' : ''}${s.best ? '  ' + Math.floor(s.best / 60) + ':' + (s.best % 60).toFixed(1).padStart(4, '0') : ''}` : 'New';
     const l2 = sprite(sub, s?.done ? '#7dff9a' : '#ffd23f', 6); l2.position.y = 4.1; g.add(l2);
     if (s?.star || (s?.pct ?? 0) >= 100) { const medal = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), glow(0xffd23f)); medal.position.y = 3.9; g.add(medal); w.spinner(medal, 'y', 2.5); }
     g.position.set(d.x, y, d.z); w.scene.add(g);

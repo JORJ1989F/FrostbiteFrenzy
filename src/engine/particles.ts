@@ -70,6 +70,15 @@ export class Particles {
     }
   }
 
+  /** one particle with an explicit velocity (wind streaks, steam, dust) */
+  puff(x: number, y: number, z: number, vx: number, vy: number, vz: number, color = 0xffffff, life = 0.8) {
+    const i = this.next; this.next = (this.next + 1) % this.n;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+    this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
+    const c = new THREE.Color(color); this.col[i * 3] = c.r; this.col[i * 3 + 1] = c.g; this.col[i * 3 + 2] = c.b;
+    this.life[i] = life;
+  }
+
   update(dt: number, cam: THREE.Vector3, t: number) {
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) { this.pos[i * 3 + 1] = -9999; continue; }

@@ -31,7 +31,7 @@ export function buildCandy(w: World) {
   const sg = sprite('SPIN (J) the crates · ROLL (K) to crush · POUND from the air', '#ffffff', 11); sg.position.set(0, 3.2, -3); w.scene.add(sg);
   // bonus star ladder
   w.plat(-7, 1.6, -66, 3, 3, 'mint'); w.plat(-11, 3.2, -66, 3, 3, 'mint'); w.plat(-15, 4.8, -66, 3, 3, 'mint');
-  w.starPickup(-15, 4.8, -66);
+  w.starPickup(-15, 4.8, -66); w.bigLight(-11, 5.2, -66);
   [[-77, 0, 1.0], [-84, 2, 1.3], [-91, 4, 0.9]].forEach(([z, ph, sp]) => { w.plat(0, 0, z, 4, 4, 'mint', { move: { axis: 'x', amp: 3.5, speed: sp, phase: ph } }); w.light(0, 2, z); });
   w.plat(0, 0, -99.5, 8, 8, 'snow');
   w.crate(0, 0, -101, 'check');
@@ -39,7 +39,8 @@ export function buildCandy(w: World) {
   w.plat(0, 0, -119.5, 6, 32, 'ice'); w.cocoa(2.5, 0, -108);
   w.crate(-1.5, 0, -112, 'boom'); w.crate(1.5, 0, -125, 'boom');
   w.enemy('deer', 0, 0, -115, { axis: 'x', range: 2 }); w.enemy('plush', 0, 0, -130, { axis: 'x', range: 2 });
-  w.hazard('fire', 0, 0, -120, 2, 1.4, 2);
+  w.hazard('fire', 0, 0, -120, 2, 1.4, 2); w.bigLight(0, 3.6, -120);
+  w.boostPad(0, 0, -6, 3, 4);
   for (let i = 0; i < 10; i++) w.light(Math.sin(i) * 1.8, 1, -106 - i * 2.8);
   w.plat(6.5, 0, -118, 2.5, 2.5, 'mint'); w.gift(6.5, 0, -118);
   // D: candy bridge
@@ -47,7 +48,9 @@ export function buildCandy(w: World) {
   w.enemy('dragon', 0, 0, -145, { axis: 'z', range: 5 });
   w.lightLine(0, 1.2, -137, 0, 1.2, -154, 7);
   // E: crate alley
-  w.plat(0, 0, -170, 8, 30, 'snow');
+  w.plat(0, 0, -160, 8, 10, 'snow');
+  w.plat(0, 0, -175, 8, 20, 'ginger'); // sticky syrup: slows you down, so jump to keep your speed
+  w.enemy('plush', -2, 0, -160, { axis: 'x', range: 2 });
   w.crate(0, 0, -158, 'check');
   for (let i = -2; i <= 2; i++) w.crate(i * 1.5, 0, -163, 'orn');
   for (let i = -2; i <= 2; i++) w.crate(i * 1.5, 0, -167, i === 0 ? 'shield' : 'orn');
@@ -55,7 +58,7 @@ export function buildCandy(w: World) {
   w.enemy('yeti', 0, 0, -177, { axis: 'x', range: 3 });
   w.gift(3.2, 0, -183);
   // F: plaza
-  w.plat(0, 0, -200, 12, 30, 'snow');
+  w.plat(0, 0, -200, 12, 30, 'snow'); w.boostPad(0, 0, -193, 3, 4);
   w.crate(-5, 0, -190, 'life');
   w.lightLine(-3, 1, -190, 3, 1, -204, 8);
   w.finish(0, 0, -210);

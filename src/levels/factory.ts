@@ -15,10 +15,12 @@ export function buildFactory(w: World) {
   w.plat(0, 0, -17, 8, 20, 'conv', { conv: [3, 0] });
   w.enemy('wind', -2, 0, -13, { axis: 'x', range: 2.5, zrange: 2 });
   w.enemy('nut', -2, 0, -22, { axis: 'x', range: 1.5 });
-  w.hazard('fire', 3, 0, -20, 2, 1.4, 2);
+  w.hazard('fire', 3, 0, -20, 2, 1.4, 2); w.vent(-3, 0, -17, 4, 1.2); w.lightLine(-3, 5, -17, -3, 6.5, -17, 3);
   w.lightLine(0, 1, -8, 0, 1, -26, 8);
   w.crate(-3, 0, -10, 'orn'); w.gift(-3.4, 0, -9);
   w.plat(0, 0, -32, 8, 8, 'metal'); w.crate(0, 0, -30, 'check'); w.cocoa(3, 0, -31);
+  // steam vent launches you up to a bonus ledge
+  w.vent(-3, 0, -35.5, 4, 0); w.plat(-3, 4.2, -38, 4, 3, 'mint'); w.lightLine(-3, 5.4, -37, -3, 5.4, -39, 3); w.gift(-3, 4.2, -38.2); w.bigLight(-3, 6.3, -37);
   w.emitter(0, 0.4, -45, 0xffaa33, 5); w.emitter(0, 0.4, -52, 0xffaa33, 5);
   w.plat(0, 0, -48, 8, 24, 'conv', { conv: [-3, 0] });
   w.hazard('fire', -3, 0, -41, 2, 1.4, 2);
@@ -42,6 +44,7 @@ export function buildFactory(w: World) {
   w.hazard('piston', 55, 5.0 + 0, Z, 3, 2.4, 4, { axis: 'y', amp: 2.2, speed: 2 });
   w.hazard('piston', 61, 5.0, Z, 3, 2.4, 4, { axis: 'y', amp: 2.2, speed: 2, phase: Math.PI });
   w.lightLine(52, 3.6, Z, 64, 3.6, Z, 8);
+  w.vent(80, 4.6, Z - 0.0, 3.6, 0.6);
   w.plat(70, 3.0, Z, 3, 4, 'mint', { crumble: true }); w.plat(75, 3.6, Z, 3, 4, 'mint'); w.gift(75, 3.6, Z); w.plat(80, 4.6, Z, 3, 4, 'mint', { crumble: true });
   w.spring(63, 2.6, Z); w.lightLine(63, 8, Z, 63, 11, Z, 3); w.emitter(55, 3.2, Z, 0xffaa33, 5); w.emitter(61, 3.2, Z, 0xffaa33, 5);
   w.hazard('fire', 14, 0, Z, 2, 1.4, 2);

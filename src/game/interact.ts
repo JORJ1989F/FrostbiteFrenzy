@@ -25,6 +25,7 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
     if (d < (c.kind === 'light' ? 1.15 : 1.5)) {
       c.taken = true; w.scene.remove(c.mesh);
       if (c.kind === 'cocoa') { p.heal(); w.particles.burst(c.pos, 0xffffff, 14, 4, 3); w.popup(c.pos, 'WARM!', '#ffb36b'); }
+      else if (c.kind === 'light' && c.val && c.val > 1) { w.lights += c.val; p.collectLights(c.val); w.ev.sfx('gift'); w.popup(c.pos, `+${c.val}`, '#ffd23f'); w.particles.burst(c.pos, 0xffd23f, 18, 5, 3); }
       else if (c.kind === 'light') { w.lightStreak = w.time - w.lastLightT < 0.7 ? Math.min(w.lightStreak + 1, 12) : 0; w.lastLightT = w.time; w.lights++; p.collectLights(1); w.ev.sfx('light', w.lightStreak); w.particles.burst(c.pos, 0xffd23f, 3, 2, 2); }
       else if (c.kind === 'gift') { w.gifts++; w.ev.sfx('gift'); w.ev.msg(`Gift ${w.gifts}/${w.totalGifts}`, 1.2); w.particles.burst(c.pos, 0xd6203a, 12, 4, 3); }
       else if (c.kind === 'star') { w.star = true; w.ev.sfx('star'); w.ev.msg('GOLDEN STAR!', 2); w.particles.burst(c.pos, 0xffd23f, 30, 6, 4); }
@@ -48,7 +49,7 @@ export function interact(w: World, p: Player, dt: number): InteractResult {
 
   // enemies
   for (const e of w.enemies) {
-    if (e.state === 'dead') continue;
+    if (e.state === 'dead' || e.passive) continue;
     const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z;
     const dist = Math.hypot(dx, dz);
     const vOverlap = p.pos.y < e.pos.y + e.h && p.pos.y + p.h > e.pos.y;

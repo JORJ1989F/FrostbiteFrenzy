@@ -8,6 +8,7 @@ import type { Boss } from './boss';
 import type { CrateState, Events, Kind, LevelMeta, Move, MoveSpec, Solid, V3, Zone } from './types';
 import { sprite } from './decor';
 import { plushCat, jackBox, snowBeast, rockingHorse, toyDragon, sockMonkey, toyTrain, plushReindeer } from './enemies2';
+import { Builder } from './objdetail';
 import { platformTrim, crateTrim, springTrim, goalTrim, boulderTrim, hazardTrim } from './objdetail';
 
 const TOP: Record<Kind, string> = { snow: 'snow', ice: 'ice', candy: 'candy', mint: 'mint', wood: 'wood', metal: 'metal', conv: 'conveyor', brick: 'brick', roof: 'snow', ginger: 'ginger' };
@@ -15,12 +16,13 @@ const SIDE: Record<Kind, string> = { snow: 'snowside', ice: 'ice', candy: 'candy
 const CRATE_TEX = { orn: 'crate_orn', boom: 'crate_boom', check: 'crate_check', shield: 'crate_shield', life: 'crate_life' } as const;
 const LIGHT_COLORS = [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0];
 
-export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat' | 'cocoa'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number }
+export interface Collect { kind: 'light' | 'gift' | 'star' | 'hat' | 'cocoa'; mesh: THREE.Object3D; pos: V3; taken: boolean; vel?: V3; age: number; bob: number; val?: number }
 export interface Enemy {
   kind: 'ginger' | 'nut' | 'wind' | 'plush' | 'jack' | 'yeti' | 'horse' | 'dragon' | 'monkey' | 'train' | 'deer'; mesh: THREE.Group; pos: V3; dir: number; axis: 'x' | 'z';
   min: number; max: number; zmin: number; zmax: number; speed: number;
   state: 'patrol' | 'chase' | 'stunned' | 'dead'; t: number; r: number; h: number; face: number;
   dying?: number; shadow?: THREE.Mesh;
+  mode?: string; mt?: number; cd?: number; vx?: number; vy?: number; vz?: number; passive?: boolean; baseY?: number;
 }
 export interface Hazard { kind: 'fire' | 'spike' | 'piston'; c: V3; s: V3; min: V3; max: V3; base: V3; d: V3; mesh: THREE.Object3D; move?: Move }
 export interface Portal { id: string; pos: V3; mesh: THREE.Group; label: THREE.Sprite; locked: boolean }
@@ -33,6 +35,9 @@ export class World {
   collects: Collect[] = [];
   enemies: Enemy[] = [];
   portals: Portal[] = [];
+  winds: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; fx: number; fz: number; strength: number; period: number; duty: number; phase: number }[] = [];
+  pads: { x0: number; x1: number; z0: number; z1: number; y: number; inside: boolean; mesh: THREE.Mesh }[] = [];
+  vents: { pos: THREE.Vector3; period: number; phase: number; glow: THREE.Mesh; on: boolean }[] = [];
   boulder: Boulder | null = null;
   boss: Boss | null = null;
   meta!: LevelMeta;
@@ -222,6 +227,24 @@ export class World {
     this.collects.push({ kind: 'light', mesh: m, pos: new THREE.Vector3(x, y, z), taken: false, age: 0, bob: i * 0.7 });
     this.totalLights++;
   }
+  /** Worth 5 lights: placed at risky or skilful spots. */
+  bigLight(x: number, y: number, z: number) {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), glow(0xffd23f)); g.add(m);
+    for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.5, 4), glow(0xffffff)); sp.rotation.z = i * Math.PI / 2; sp.position.set(Math.cos(i * Math.PI / 2) * 0.4, Math.sin(i * Math.PI / 2) * 0.4, 0); sp.rotation.z = i * Math.PI / 2 - Math.PI / 2; g.add(sp); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 5, 14), glow(0xff7a1a)); g.add(ring);
+    g.position.set(x, y, z); this.scene.add(g);
+    this.collects.push({ kind: 'light', mesh: g, pos: g.position.clone(), taken: false, age: 0, bob: x + z, val: 5 });
+    this.totalLights += 5;
+  }
+  /** Boost pad: touching it gives a burst of speed. */
+  boostPad(x: number, y: number, z: number, w = 3, d = 4) {
+    const b = new Builder();
+    b.box(w, 0.08, d, 0, 0.04, 0, 0x1b1b22);
+    for (let i = 0; i < 3; i++) { const zz = d / 2 - 0.7 - i * 0.9; b.box(w * 0.42, 0.05, 0.18, -w * 0.2, 0.1, zz + 0.2, 0xffd23f, 0.6); b.box(w * 0.42, 0.05, 0.18, w * 0.2, 0.1, zz + 0.2, 0xffd23f, -0.6); }
+    const m = b.build(true)!; m.position.set(x, y, z); this.scene.add(m);
+    this.pads.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y, inside: false, mesh: m });
+  }
   lightLine(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number) {
     for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : i / (n - 1); this.light(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t); }
   }
@@ -276,9 +299,10 @@ export class World {
       const parts = { plush: plushCat, jack: jackBox, yeti: snowBeast, horse: rockingHorse, dragon: toyDragon, monkey: sockMonkey, train: toyTrain, deer: plushReindeer }[kind]();
       if (kind === 'horse' && parts.body) parts.body.rotation.y = -Math.PI / 2;
       if (parts.body) g.add(parts.body);
+      if (parts.extra) g.add(parts.extra);
       if (parts.legA) { parts.legA.name = 'legA'; g.add(parts.legA); }
       if (parts.legB) { parts.legB.name = 'legB'; g.add(parts.legB); }
-      if (kind === 'plush') { speed = 2.0; r = 0.7; h = 2.2; } else if (kind === 'jack') { speed = 1.8; r = 0.6; h = 3.7; } else if (kind === 'yeti') { speed = 1.4; r = 1.1; h = 4.2; } else if (kind === 'horse') { speed = 1.6; r = 0.9; h = 2.9; } else if (kind === 'dragon') { speed = 1.9; r = 0.8; h = 2.6; } else if (kind === 'monkey') { speed = 2.4; r = 0.6; h = 2.3; } else if (kind === 'train') { speed = 3.0; r = 0.7; h = 2.0; } else { speed = 2.1; r = 0.75; h = 3.2; }
+      if (kind === 'plush') { speed = 2.0; r = 0.7; h = 2.2; } else if (kind === 'jack') { speed = 0; r = 0.6; h = 3.7; } else if (kind === 'yeti') { speed = 1.4; r = 1.1; h = 4.2; } else if (kind === 'horse') { speed = 1.6; r = 0.9; h = 2.9; } else if (kind === 'dragon') { speed = 1.9; r = 0.8; h = 2.6; } else if (kind === 'monkey') { speed = 2.4; r = 0.6; h = 2.3; } else if (kind === 'train') { speed = 3.0; r = 0.7; h = 2.0; } else { speed = 2.1; r = 0.75; h = 3.2; }
     } else if (kind === 'nut') {
       const coat = new THREE.Mesh(boxGeo(1.1, 1.5, 0.8), flat(0xc4202f)); coat.position.y = 1; g.add(coat);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), flat(0xf1c08a)); head.position.y = 2.05; g.add(head);
@@ -437,10 +461,11 @@ export class World {
       else {
         c.mesh.rotation.y = t * 2.5 + c.bob;
         c.mesh.position.y = c.pos.y + Math.sin(t * 3 + c.bob) * 0.12;
-        if (c.kind === 'light') c.mesh.scale.setScalar(1 + Math.sin(t * 6 + c.bob * 3) * 0.14);
+        if (c.kind === 'light') c.mesh.scale.setScalar((c.val && c.val > 1 ? 1.9 : 1) * (1 + Math.sin(t * 6 + c.bob * 3) * 0.14));
       }
     }
     this.updateEnemies(dt);
+    this.updateMechanics(dt);
     this.updateExtras(dt);
     for (const fn of this.tickers) fn(t);
     if (this.goal) { const sp = this.goal.mesh.getObjectByName('spin'); if (sp) sp.rotation.y = t * 2; }
@@ -546,6 +571,7 @@ export class World {
       }
       e.mesh.rotation.z = 0;
       const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z;
+      if (this.customAI(e, dt, dx, dz)) continue;
       const near = Math.abs(dx) < 9 && Math.abs(dz) < 9 && Math.abs(p.pos.y - e.pos.y) < 2.5;
       if (e.kind === 'wind') {
         if (near && !p.dead) e.state = 'chase'; else if (e.state === 'chase') e.state = 'patrol';
@@ -588,6 +614,75 @@ export class World {
       }
       const key = e.mesh.getObjectByName('key'); if (key) key.rotation.z = e.t * 8;
     }
+  }
+
+  /** Behaviours beyond plain patrolling. Returns true when it moved/animated the enemy this frame. */
+  private customAI(e: Enemy, dt: number, dx: number, dz: number): boolean {
+    if (e.kind !== 'plush' && e.kind !== 'yeti' && e.kind !== 'jack') return false;
+    const p = this.player, rig = e.mesh.getObjectByName('rig')!;
+    const dist = Math.hypot(dx, dz) || 1, level = Math.abs(p.pos.y - e.pos.y) < 2 && !p.dead;
+    e.mode ??= e.kind === 'jack' ? 'hide' : 'patrol'; e.mt ??= e.kind === 'jack' ? 1 + Math.random() * 1.5 : 0; e.cd = Math.max(0, (e.cd ?? 1) - dt); e.baseY ??= e.pos.y;
+    const snap = (rate = 18) => { const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.7); if (gh > -9000) e.pos.y += (gh - e.pos.y) * Math.min(1, dt * rate); };
+    const clampBox = (m: number) => { if (e.axis === 'x') e.pos.x = THREE.MathUtils.clamp(e.pos.x, e.min - m, e.max + m); e.pos.z = THREE.MathUtils.clamp(e.pos.z, e.zmin - m, e.zmax + m); };
+    rig.rotation.set(0, 0, 0); rig.position.set(0, 0, 0); rig.scale.set(1, 1, 1);
+    if (e.kind === 'plush') {
+      if (e.mode === 'patrol') { if (dist < 6.5 && level && e.cd <= 0) { e.mode = 'crouch'; e.mt = 0.55; this.ev.sfx('fuse'); } else return false; }
+      if (e.mode === 'crouch') {
+        e.mt! -= dt; e.face = Math.atan2(dx, dz); e.mesh.rotation.y = e.face;
+        rig.scale.set(1.12, 0.66 + Math.sin(e.mt! * 40) * 0.02, 1.12); rig.rotation.x = 0.15;
+        if (e.mt! <= 0) { const T = 0.7; e.vx = THREE.MathUtils.clamp(dx / T, -10, 10); e.vz = THREE.MathUtils.clamp(dz / T, -10, 10); e.vy = 30 * T / 2; e.mode = 'leap'; e.mt = 0; this.ev.sfx('jump'); }
+        return true;
+      }
+      if (e.mode === 'leap') {
+        e.vy! -= 30 * dt; e.pos.x += e.vx! * dt; e.pos.z += e.vz! * dt; e.pos.y += e.vy! * dt; clampBox(2.5);
+        e.face = Math.atan2(e.vx!, e.vz!); e.mesh.rotation.y = e.face; rig.rotation.x = e.vy! > 0 ? -0.35 : 0.3; rig.scale.set(0.92, 1.12, 0.92);
+        const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.6);
+        if (e.vy! < 0 && gh > -9000 && e.pos.y <= gh + 0.05) { e.pos.y = gh; e.mode = 'recover'; e.mt = 0.9; this.particles.burst(e.pos, 0xffffff, 8, 3, 1); this.ev.sfx('thud'); }
+        else if (e.pos.y < (e.baseY ?? 0) - 12) this.killEnemy(e);
+        return true;
+      }
+      // recover: dazed, easy to hit
+      e.mt! -= dt; rig.scale.set(1.1, 0.85 + (1 - Math.max(0, e.mt!)) * 0.1, 1.1); rig.rotation.z = Math.sin(e.mt! * 30) * 0.05; snap();
+      if (e.mt! <= 0) { e.mode = 'patrol'; e.cd = 1.4; }
+      return true;
+    }
+    if (e.kind === 'yeti') {
+      if (e.mode === 'patrol') { if (dist < 12 && level && e.cd <= 0) { e.mode = 'roar'; e.mt = 0.9; this.ev.sfx('stomp'); this.ev.shake(0.15); } else return false; }
+      if (e.mode === 'roar') {
+        e.mt! -= dt; e.face = Math.atan2(dx, dz); e.mesh.rotation.y = e.face; const k = 1 + Math.sin(e.mt! * 22) * 0.04;
+        rig.scale.set(k, 1.05, k); rig.rotation.x = -0.2; rig.position.y = Math.abs(Math.sin(e.mt! * 18)) * 0.06; snap();
+        if (e.mt! <= 0) { e.mode = 'charge'; e.mt = 1.3; e.vx = dx / dist; e.vz = dz / dist; }
+        return true;
+      }
+      if (e.mode === 'charge') {
+        e.mt! -= dt; const nx = e.pos.x + e.vx! * 8.5 * dt, nz = e.pos.z + e.vz! * 8.5 * dt;
+        const gh = this.groundHeightAt(nx, nz, e.pos.y + 0.7);
+        const ox = e.pos.x, oz = e.pos.z; e.pos.x = nx; e.pos.z = nz; clampBox(3);
+        const blocked = gh < -9000 || Math.abs(e.pos.x - nx) > 0.01 || Math.abs(e.pos.z - nz) > 0.01;
+        if (gh < -9000) { e.pos.x = ox; e.pos.z = oz; }
+        e.face = Math.atan2(e.vx!, e.vz!); e.mesh.rotation.y = e.face; rig.rotation.x = 0.35; rig.position.y = Math.abs(Math.sin(e.t * 16)) * 0.1; snap();
+        if (Math.random() < dt * 30) this.particles.puff(e.pos.x, e.pos.y + 0.2, e.pos.z, (Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2, 0xeaf4ff, 0.6);
+        if (e.mt! <= 0 || blocked) { e.mode = 'patrol'; e.state = 'stunned'; e.t = 0; e.cd = 2.2; this.ev.sfx('thud'); this.ev.shake(0.2); }
+        return true;
+      }
+      return false;
+    }
+    // jack-in-the-box: sleeps in its box, shakes, then pops up for a while
+    const pop = e.mesh.getObjectByName('pop') as THREE.Mesh | undefined;
+    e.mt! -= dt;
+    if (e.mode === 'hide') {
+      e.passive = true; if (pop) pop.visible = false; snap();
+      if (e.mt! <= 0) { e.mode = 'shake'; e.mt = 0.8; }
+    } else if (e.mode === 'shake') {
+      e.passive = true; if (pop) pop.visible = false; rig.rotation.z = Math.sin(e.mt! * 60) * 0.1; rig.position.x = Math.sin(e.mt! * 80) * 0.04; snap();
+      if (Math.floor(e.mt! * 8) !== Math.floor((e.mt! + dt) * 8)) this.ev.sfx('fuse');
+      if (e.mt! <= 0) { e.mode = 'up'; e.mt = 2.2; e.t = 0; this.ev.sfx('boing'); this.particles.burst(e.pos.clone().setY(e.pos.y + 0.8), 0xffd23f, 10, 3, 3); }
+    } else {
+      e.passive = false; if (pop) { pop.visible = true; const k = Math.min(1, e.t / 0.18); pop.scale.set(1 - (1 - k) * 0.3, 0.1 + 0.9 * (1 - Math.pow(1 - k, 3)), 1 - (1 - k) * 0.3); }
+      e.face = Math.atan2(dx, dz); e.mesh.rotation.y = e.face; rig.rotation.z = Math.sin(e.t * 4) * 0.04; snap();
+      if (e.mt! <= 0) { e.mode = 'hide'; e.mt = 2.4; }
+    }
+    return true;
   }
 
   killEnemy(e: Enemy) {
@@ -748,6 +843,54 @@ export class World {
     this.collects.push({ kind: 'cocoa', mesh: g, pos: g.position.clone(), taken: false, age: 0, bob: x + z });
   }
   spinner(obj: THREE.Object3D, ax: 'x' | 'y' | 'z', sp: number) { this.spinners.push({ obj, ax, sp }); }
+  /** Gusts: push the player along (fx, fz) while active; telegraphed by streaks before each gust. */
+  wind(x0: number, x1: number, z0: number, z1: number, y0: number, fx: number, fz: number, strength = 4.5, period = 6, duty = 0.5, phase = 0) {
+    this.winds.push({ x0, x1, z0, z1, y0, y1: y0 + 8, fx, fz, strength, period, duty, phase });
+  }
+  /** Steam vent: glows, then blasts upward and launches whoever stands over it. */
+  vent(x: number, y: number, z: number, period = 4, phase = 0) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.2, 10), mat('metal')); base.position.y = 0.1; g.add(base);
+    for (let i = 0; i < 5; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.1), flat(0x15151a)); bar.position.y = 0.22; bar.rotation.y = i * 0.63; g.add(bar); }
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.2 }));
+    gl.position.y = 0.2; g.add(gl);
+    g.position.set(x, y, z); this.scene.add(g);
+    this.vents.push({ pos: new THREE.Vector3(x, y, z), period, phase, glow: gl, on: false });
+  }
+  private updateMechanics(dt: number) {
+    const p = this.player, t = this.time;
+    for (const wn of this.winds) {
+      const ph = ((t + wn.phase) % wn.period + wn.period) % wn.period, on = ph < wn.period * wn.duty;
+      const warn = !on && ph > wn.period - 0.9;
+      const inside = p.pos.x > wn.x0 && p.pos.x < wn.x1 && p.pos.z > wn.z0 && p.pos.z < wn.z1 && p.pos.y > wn.y0 - 1 && p.pos.y < wn.y1;
+      if (on || warn) {
+        const rate = on ? 22 : 6;
+        for (let i = 0; i < rate * dt * 4; i++) { // streaks, drawn only near the player so cost stays tiny
+          const x = p.pos.x + (Math.random() - 0.5) * 14, z = p.pos.z + (Math.random() - 0.5) * 14;
+          if (x > wn.x0 && x < wn.x1 && z > wn.z0 && z < wn.z1) this.particles.puff(x - wn.fx * 2, wn.y0 + 0.6 + Math.random() * 3, z - wn.fz * 2, wn.fx * (on ? 11 : 3), 0, wn.fz * (on ? 11 : 3), 0xdff2ff, 0.5);
+        }
+      }
+      if (on && inside && !p.dead && !p.pounding) this.moveBody(p, wn.fx * wn.strength * dt, 0, wn.fz * wn.strength * dt);
+    }
+    for (const pd of this.pads) {
+      const on = !p.dead && p.pos.x > pd.x0 && p.pos.x < pd.x1 && p.pos.z > pd.z0 && p.pos.z < pd.z1 && Math.abs(p.pos.y - pd.y) < 1.2;
+      if (on && !pd.inside) { p.boostT = 1.4; this.ev.sfx('boing'); this.particles.burst(p.pos, 0xffd23f, 10, 3, 1); }
+      if (on) p.boostT = Math.max(p.boostT, 1.0);
+      pd.inside = on;
+      (pd.mesh.material as THREE.MeshLambertMaterial).emissive?.setScalar(0);
+    }
+    for (const v of this.vents) {
+      const ph = ((t + v.phase) % v.period + v.period) % v.period;
+      const warn = ph > v.period - 1.3 && ph <= v.period - 0.45, blast = ph > v.period - 0.45;
+      const mat = v.glow.material as THREE.MeshBasicMaterial; mat.opacity = blast ? 0.95 : warn ? 0.35 + 0.35 * Math.sin(t * 25) : 0.15;
+      if (warn && Math.random() < dt * 20) this.particles.puff(v.pos.x + (Math.random() - 0.5) * 0.8, v.pos.y + 0.3, v.pos.z + (Math.random() - 0.5) * 0.8, 0, 2, 0, 0xffb060, 0.5);
+      if (blast) {
+        for (let i = 0; i < 3; i++) this.particles.puff(v.pos.x + (Math.random() - 0.5) * 0.8, v.pos.y + 0.3, v.pos.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.5, 9 + Math.random() * 4, (Math.random() - 0.5) * 1.5, 0xffffff, 0.7);
+        if (!v.on) { v.on = true; this.ev.sfx('boing'); }
+        if (!p.dead && Math.hypot(p.pos.x - v.pos.x, p.pos.z - v.pos.z) < 1.0 && p.pos.y > v.pos.y - 0.3 && p.pos.y < v.pos.y + 1.2) { p.vel.y = 17; p.ground = null; p.jumps = 1; p.jumping = false; p.pounding = false; }
+      } else v.on = false;
+    }
+  }
   emitter(x: number, y: number, z: number, color: number, rate = 3) { this.emitters.push({ pos: new THREE.Vector3(x, y, z), color, rate, acc: Math.random() }); }
   confetti(pos: V3) {
     for (const c of [0xff3b3b, 0xffd23f, 0x3bff7a, 0x3bb4ff, 0xff6bf0]) this.particles.burst(pos.clone().add(new THREE.Vector3(0, 3, 0)), c, 14, 7, 6);

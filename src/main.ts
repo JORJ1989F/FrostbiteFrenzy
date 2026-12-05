@@ -19,13 +19,20 @@ type State = 'title' | 'hub' | 'level' | 'pause' | 'clear' | 'over' | 'victory';
 
 interface Settings { marker: boolean; quality: number; style: 'hd' | 'ps1'; wobble: boolean; dither: boolean; volume: number; music: boolean; shake: boolean; reduceMotion: boolean; scanlines: boolean; fps: boolean; difficulty: number }
 interface LevelSave { done: boolean; pct: number; star: boolean; best?: number }
-interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[] }
+interface Save { version: number; levels: Record<string, LevelSave>; settings: Settings; tutorialDone?: boolean; seen?: string[]; scarf?: number }
 const SAVE_VERSION = 2;
 const VERSION = 'v1.1';
 import { IS_TOUCH, TouchControls } from './engine/touch';
 import { Guide } from './game/guide';
 const DEFAULT_SAVE: Save = { version: SAVE_VERSION, levels: {}, settings: { marker: true, quality: 4, style: 'hd', wobble: true, dither: true, volume: 0.6, music: true, shake: true, reduceMotion: false, scanlines: false, fps: false, difficulty: 1 } };
 const START_LIVES = [5, 3, 2];
+const SCARVES: { name: string; color: number; need: string | null; hint: string }[] = [
+  { name: 'Candy red', color: 0xffffff, need: null, hint: '' },
+  { name: 'Ocean blue', color: 0x7fc4ff, need: 'candy', hint: 'Clear Candy Cane Canyon' },
+  { name: 'Pine green', color: 0x8dff9f, need: 'chimney', hint: 'Clear Chimney Chase' },
+  { name: 'Toy gold', color: 0xffe27a, need: 'factory', hint: 'Clear Toy Factory Frenzy' },
+  { name: 'Frost violet', color: 0xd7a8ff, need: 'boss', hint: 'Defeat the Frost Baron' },
+];
 const DIFF_NAMES = ['EASY', 'NORMAL', 'HARD'];
 const fmtTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -38,7 +45,7 @@ function loadSave(): Save {
       settings.difficulty = [0, 1, 2].includes(settings.difficulty) ? settings.difficulty : 1;
       if (settings.style !== 'ps1') settings.style = 'hd';
       if (typeof settings.quality !== 'number' || settings.quality < 0 || settings.quality > 5) settings.quality = 4;
-      return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings, tutorialDone: !!s.tutorialDone, seen: Array.isArray(s.seen) ? s.seen.filter((x: unknown) => typeof x === 'string') : [] };
+      return { version: SAVE_VERSION, levels: typeof s.levels === 'object' && s.levels ? s.levels : {}, settings, scarf: typeof s.scarf === 'number' ? s.scarf : 0, tutorialDone: !!s.tutorialDone, seen: Array.isArray(s.seen) ? s.seen.filter((x: unknown) => typeof x === 'string') : [] };
     }
   } catch { /* ignore */ }
   const d: Save = JSON.parse(JSON.stringify(DEFAULT_SAVE));
@@ -105,6 +112,7 @@ export class Game {
     this.rend.applyQuality();
     this.lives = START_LIVES[this.save.settings.difficulty];
     this.applySettings();
+    this.applyScarf();
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'KeyF') { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); }
@@ -136,6 +144,8 @@ export class Game {
     requestAnimationFrame((t) => { this.frame(t); (window as unknown as { __booted: boolean }).__booted = true; const l = document.getElementById('loading'); if (l) l.style.display = 'none'; });
   }
 
+  unlockedScarves() { return SCARVES.map((s) => !s.need || !!this.save.levels[s.need]?.done); }
+  applyScarf() { const u = this.unlockedScarves(); let i = this.save.scarf ?? 0; if (!u[i]) i = 0; this.save.scarf = i; this.player.setScarf(SCARVES[i].color); }
   applySettings() {
     const s = this.save.settings;
     if (s.quality !== tierIndex) { setQuality(s.quality); this.rend.applyQuality(); this.world?.applyQuality(); this.ev.msg(`Graphics: ${Q.name}. Scenery density applies next time you enter a level; texture detail after a reload.`, 4); }
@@ -284,6 +294,7 @@ export class Game {
       { label: () => `SCANLINES: ${s.scanlines ? 'ON' : 'OFF'}`, act: () => { s.scanlines = !s.scanlines; set(); }, adj: () => { s.scanlines = !s.scanlines; set(); } },
       { label: () => `OBJECTIVE MARKER: ${s.marker ? 'ON' : 'OFF'}`, act: () => { s.marker = !s.marker; set(); }, adj: () => { s.marker = !s.marker; set(); } },
       { label: () => `FPS COUNTER: ${s.fps ? 'ON' : 'OFF'}`, act: () => { s.fps = !s.fps; set(); }, adj: () => { s.fps = !s.fps; set(); } },
+      { label: () => { const i = this.save.scarf ?? 0; return `SCARF: ${SCARVES[i].name}`; }, act: () => { const u = this.unlockedScarves(); let i = this.save.scarf ?? 0; for (let n = 0; n < SCARVES.length; n++) { i = (i + 1) % SCARVES.length; if (u[i]) break; } this.save.scarf = i; this.applyScarf(); const lock = SCARVES.find((_s, k) => !u[k]); if (lock) this.ev.msg(`Next scarf: ${lock.name}. ${lock.hint}.`, 3); this.persist(); this.renderMenu(); } },
       { label: () => `DIFFICULTY: ${DIFF_NAMES[s.difficulty]} (next level)`, act: () => { s.difficulty = (s.difficulty + 1) % 3; set(); }, adj: (d) => { s.difficulty = (s.difficulty + d + 3) % 3; set(); } },
       { label: () => 'RESET PROGRESS', act: () => this.confirmReset(back) },
       { label: () => 'BACK', act: back },
@@ -341,6 +352,7 @@ export class Game {
     const flawless = this.levelDeaths === 0;
     const base = r(w.lights, w.totalLights) * 40 + r(w.crates, w.totalCrates) * 30 + r(w.gifts, w.totalGifts) * 20 + (w.star ? 10 : 0);
     const pct = Math.min(100, Math.floor(base * 0.95) + (flawless ? 5 : 0));
+    const scarvesBefore = this.unlockedScarves().filter(Boolean).length;
     const prev = this.save.levels[w.meta.id] ?? { done: false, pct: 0, star: false };
     const record = prev.best === undefined || this.levelTime < prev.best;
     this.save.levels[w.meta.id] = { done: true, pct: Math.max(prev.pct, pct), star: prev.star || w.star, best: record ? +this.levelTime.toFixed(2) : prev.best };
@@ -361,15 +373,17 @@ export class Game {
       ...(w.gifts < w.totalGifts ? [`> ${w.totalGifts - w.gifts} gift${w.totalGifts - w.gifts > 1 ? 's' : ''} missed. They hide off the main path, in corners and on high ledges.`] : []),
       ...(!w.star && w.hasStar ? ['> The golden star is hidden somewhere in this level. Look for a side path or a high ledge.'] : []),
       ...(w.crates < w.totalCrates ? ['> Break every crate: spin (J), roll (K) or jump on them.'] : []),
+      ...(this.unlockedScarves().filter(Boolean).length > scarvesBefore ? [`> New scarf unlocked: ${SCARVES[this.unlockedScarves().lastIndexOf(true)].name}! Pick it in Settings.`] : []),
       ...(pct >= 90 ? ['> Amazing run!'] : ['> Replay for a better rating: collect more lights and avoid deaths.']),
     ], [{ label: () => 'BACK TO PLAZA', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }]);
   }
   onBossDefeated() {
+    const had = this.unlockedScarves()[4];
     this.save.levels['boss'] = { done: true, pct: 100, star: true };
     this.persist();
     this.audio.sfx('clear'); this.audio.music(null);
     this.state = 'victory';
-    this.showMenu('CHRISTMAS IS SAVED!', ['The Frost Baron melted and the lights are back on.', 'Merry Christmas from Sir Flurry!', ''], [{ label: () => 'BACK TO PLAZA', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }]);
+    this.showMenu('CHRISTMAS IS SAVED!', ['The Frost Baron melted and the lights are back on.', 'Merry Christmas from Sir Flurry!', ...(had ? [] : ['> New scarf unlocked: Frost violet! Pick it in Settings.'])], [{ label: () => 'BACK TO PLAZA', act: () => { this.state = 'hub'; this.enterLevel('hub'); } }]);
   }
   gameOver() {
     this.state = 'over'; this.audio.music(null);
@@ -461,6 +475,7 @@ export class Game {
     h.boss.textContent = b && !b.dead && playing ? `FROST BARON  ${'█'.repeat(Math.max(0, b.hp))}${'░'.repeat(Math.max(0, b.maxHp - b.hp))}` : '';
     h.boss.style.color = b ? (b.hp > 4 ? '#bff0ff' : b.hp > 2 ? '#ffd23f' : '#ff5a5a') : '';
     h.time.textContent = playing && inLevel ? `TIME ${fmtTime(this.levelTime)}` : '';
+    { const hc = document.getElementById('h-coll')!; hc.textContent = playing && inLevel && !w.meta.boss ? `Gifts ${w.gifts}/${w.totalGifts} \u00b7 Crates ${w.crates}/${w.totalCrates}` : ''; }
     h.melt.style.width = `${Math.round(p.melt * 100)}%`;
     h.melt.parentElement!.style.visibility = playing && (p.melt > 0.02) ? 'visible' : 'hidden';
     let prog = 0;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, flat, glow, gfx } from '../engine/materials';
+import { mat, flat, glow, gfx, patched } from '../engine/materials';
 import type { Input } from '../engine/input';
 import type { World } from './world';
 import type { Solid, V3 } from './types';
@@ -36,10 +36,12 @@ export class Player {
   private shieldMesh: THREE.Mesh;
   private world!: World;
   private lids: THREE.Mesh[] = [];
+  private scarfMat: THREE.MeshLambertMaterial;
   private blinkT = 2.5; private idleT = 0;
 
   constructor(private ev: { sfx(n: string, a?: number): void; shake(v: number): void; msg(t: string, s?: number): void; flash(c: string): void }) {
     const snow = mat('snow');
+    this.scarfMat = patched((mat('candy') as THREE.MeshLambertMaterial).clone());
     const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 22, 16), snow); b1.position.y = 0.55;
     const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), snow); b2.position.y = 1.2;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 14), snow); head.position.y = 1.7;
@@ -87,7 +89,7 @@ export class Player {
     for (const sx of [-1, 1]) { // eyelids for blinking
       const lid = new THREE.Mesh(new THREE.SphereGeometry(0.067, 8, 6), mat('snow')); lid.position.set(sx * 0.12, 1.78, 0.29); lid.visible = false; this.body.add(lid); this.lids.push(lid);
     }
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), mat('candy')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), this.scarfMat); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.43; this.body.add(scarf);
     this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.95, 7), flat(0x6a4224)); this.armL.position.set(-0.6, 1.25, 0); this.armL.rotation.z = 0.9;
     this.armR = this.armL.clone(); this.armR.position.x = 0.6; this.armR.rotation.z = -0.9;
     this.body.add(this.armL, this.armR);
@@ -102,8 +104,10 @@ export class Player {
     this.group.add(this.body, this.ball);
     this.shieldMesh = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.09, 4, 12), mat('candy')); this.shieldMesh.rotation.x = Math.PI / 2; this.shieldMesh.position.y = 0.9; this.shieldMesh.visible = false;
     this.group.add(this.shieldMesh);
-    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.22 - i * 0.03, 0.12, 0.28), mat('candy')); this.tails.push(t); }
+    for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.22 - i * 0.03, 0.12, 0.28), this.scarfMat); this.tails.push(t); }
   }
+
+  setScarf(color: number) { this.scarfMat.color.setHex(color); }
 
   attach(world: World) {
     this.world = world;
@@ -117,7 +121,7 @@ export class Player {
   respawn(at: V3) {
     this.pos.copy(at); this.vel.set(0, 0, 0);
     this.dead = false; this.hat = true; this.melt = 0; this.inv = 1.2; this.rolling = false; this.spinT = 0; this.rollSize = 1;
-    this.shield = false; this.pounding = false; this.ground = null; this.group.visible = true; this.lastGroundY = at.y;
+    this.shield = false; this.boostT = 0; this.pounding = false; this.ground = null; this.group.visible = true; this.lastGroundY = at.y;
     this.tails.forEach((t) => (t.position.copy(at)));
     this.world?.clearHats();
   }
@@ -130,7 +134,7 @@ export class Player {
   }
   addLife() { this.lives++; this.ev.sfx('life'); this.ev.msg('1UP!', 1.5); }
 
-  deathWhy = '';
+  deathWhy = ''; boostT = 0;
   hurt(from: V3 | null, cause = 'hit'): boolean {
     if (this.dead || this.inv > 0) return false;
     this.ev.shake(0.4); this.ev.sfx('hit'); this.ev.flash('rgba(255,40,40,0.45)'); this.pounding = false;
@@ -195,6 +199,8 @@ export class Player {
     const ice = k === 'ice';
     let speed = RUN * (this.rolling ? 1.5 : 1) * (this.spinT > 0 ? 0.9 : 1);
     speed *= 1 - this.melt * 0.15;
+    if (k === 'ginger') speed *= 0.55; // sticky syrup
+    if (this.boostT > 0) { this.boostT -= dt; speed *= 1.55; if (Math.random() < dt * 40) this.world.particles.puff(this.pos.x, this.pos.y + 0.3, this.pos.z, (Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2, 0xffd23f, 0.4); }
     const tx = ix * speed, tz = iz * speed;
     const accel = onGround ? (ice ? (mag > 0.1 ? 7 : 1.2) : (mag > 0.1 ? 75 : 60)) : 38;
     const step = accel * dt;

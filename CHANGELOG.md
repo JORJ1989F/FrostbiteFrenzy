@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2 - Pacing and variety
+
+- Signature mechanic per level: candy sticky syrup, chimney wind gusts, factory steam vents.
+- Enemies that play differently: plush pounce, yeti charge (stunned after), jack-in-the-box pop-up.
+- Big 5-light sparkles, boost pads, Gifts/Crates HUD line, scarf unlocks, plaza portal stars and best times.
+
 ## v2.1 - Release polish
 
 - Guided tutorial in the plaza: move, jump, double jump, spin, roll and ground pound, each step waits for the player to do it. Skippable (T or the Skip button), replayable from the pause menu.

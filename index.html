@@ -144,6 +144,7 @@
   #hud span:empty{display:none}
   #h-lights{color:var(--gold)}#h-lives{color:#ff6b6b}#h-stars{color:var(--gold)}#h-level{color:var(--label2)}
   #side{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));background:rgba(28,28,30,.72);border:1px solid rgba(255,255,255,.14);padding:6px 10px;width:170px;text-shadow:none;font-size:13px;font-weight:700}
+  #h-coll{font-size:12px;color:var(--label2);font-weight:600;margin-top:2px}
   .bar{height:6px;background:rgba(120,120,128,.35);border:0;margin:5px 0}
   #b-melt{background:#ff9f0a}#b-prog{background:var(--green)}.bar i{background:var(--blue)}
   #msg{top:calc(58px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:min(560px,86vw);background:rgba(28,28,30,.78);border:1px solid rgba(255,255,255,.16);padding:10px 16px;font-size:16px;font-weight:600;text-shadow:none;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.4);border-left:4px solid var(--blue)}
@@ -171,7 +172,7 @@
 <body>
 <div id="game"><canvas id="c"></canvas></div>
 <div id="hud"><span id="h-lights"></span><span id="h-lives"></span><span id="h-hat"></span><span id="h-stars"></span><span id="h-level"></span></div>
-<div id="side"><div id="h-time"></div><div class="bar"><i id="b-melt"></i></div><div class="bar"><i id="b-prog"></i></div></div>
+<div id="side"><div id="h-time"></div><div id="h-coll"></div><div class="bar"><i id="b-melt"></i></div><div class="bar"><i id="b-prog"></i></div></div>
 <div id="vignette"></div><div id="scan"></div><div id="flash"></div><div id="card"></div><div id="hint"></div><div id="fps"></div>
 <div id="boss"></div>
 <div id="msg"></div>

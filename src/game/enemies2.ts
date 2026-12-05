@@ -40,34 +40,35 @@ export function plushCat(): Parts {
 
 /** Jack-in-the-box clown on a spring. */
 export function jackBox(): Parts {
-  const b = new Builder();
+  const b = new Builder(), pop = new Builder();
   const wood = 0x8a3c2a, trim = 0xffd23f;
   b.box(1.0, 0.7, 1.0, 0, 0.35, 0, wood);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { b.box(0.14, 0.72, 0.14, sx * 0.5, 0.36, sz * 0.5, trim); b.sph(0.08, sx * 0.5, 0.74, sz * 0.5, 0xffffff, 1, 5); }
   for (let i = 0; i < 5; i++) b.box(0.12, 0.12, 0.04, -0.4 + i * 0.2, 0.35, 0.51, i % 2 ? 0x3bb4ff : 0xff3b5c);   // painted diamonds
   b.box(0.9, 0.06, 0.9, 0, 0.72, 0, 0x5a2418);                                                                      // lid rim
   b.box(0.2, 0.1, 0.06, 0.62, 0.45, 0, 0xc0c8d8); b.cyl(0.04, 0.04, 0.12, 0.7, 0.45, 0, 0xc0c8d8, 5, 0, Math.PI / 2); // crank
-  for (let i = 0; i < 9; i++) b.tor(0.2, 0.03, 0, 0.8 + i * 0.1, 0, 0xc8d0e0, Math.PI / 2, 8);                        // spring
+  for (let i = 0; i < 9; i++) pop.tor(0.2, 0.03, 0, 0.8 + i * 0.1, 0, 0xc8d0e0, Math.PI / 2, 8);                        // spring
   // clown torso + head
-  b.cyl(0.26, 0.32, 0.5, 0, 1.9, 0, 0xff3b5c, 8);
-  for (let i = 0; i < 3; i++) b.sph(0.06, 0, 1.78 + i * 0.16, 0.31, [0xffd23f, 0x3bb4ff, 0x3bff7a][i], 1, 5);
-  b.tor(0.3, 0.1, 0, 2.2, 0, 0xffffff, Math.PI / 2, 10);                                                              // ruff collar
-  b.sph(0.4, 0, 2.62, 0, 0xffe6d0, 1, 10);                                                                            // face
-  b.sph(0.12, 0, 2.58, 0.38, 0xff2a2a, 1, 6);                                                                         // nose
+  pop.cyl(0.26, 0.32, 0.5, 0, 1.9, 0, 0xff3b5c, 8);
+  for (let i = 0; i < 3; i++) pop.sph(0.06, 0, 1.78 + i * 0.16, 0.31, [0xffd23f, 0x3bb4ff, 0x3bff7a][i], 1, 5);
+  pop.tor(0.3, 0.1, 0, 2.2, 0, 0xffffff, Math.PI / 2, 10);                                                              // ruff collar
+  pop.sph(0.4, 0, 2.62, 0, 0xffe6d0, 1, 10);                                                                            // face
+  pop.sph(0.12, 0, 2.58, 0.38, 0xff2a2a, 1, 6);                                                                         // nose
   for (const s of [-1, 1]) {
-    b.sph(0.09, s * 0.16, 2.72, 0.34, 0xffffff, 1, 6); b.sph(0.045, s * 0.16, 2.72, 0.42, 0x111118, 1, 5);
-    b.box(0.2, 0.04, 0.04, s * 0.16, 2.88, 0.34, 0x3bb4ff, 0, s * 0.3);                                                 // eyebrows
-    b.sph(0.22, s * 0.46, 2.75, 0, [0xff3b5c, 0x3bb4ff][s < 0 ? 0 : 1], 1, 7);                                         // hair puffs
-    b.sph(0.1, s * 0.22, 2.5, 0.32, 0xff8aa0, 0.8, 5);                                                                  // rosy cheeks
-    b.box(0.1, 0.36, 0.1, s * 0.4, 1.95, 0, 0xff3b5c, 0, s * -0.5);                                                     // arms
-    b.sph(0.12, s * 0.5, 1.78, 0, 0xffffff, 1, 6);                                                                      // gloves
+    pop.sph(0.09, s * 0.16, 2.72, 0.34, 0xffffff, 1, 6); pop.sph(0.045, s * 0.16, 2.72, 0.42, 0x111118, 1, 5);
+    pop.box(0.2, 0.04, 0.04, s * 0.16, 2.88, 0.34, 0x3bb4ff, 0, s * 0.3);                                                 // eyebrows
+    pop.sph(0.22, s * 0.46, 2.75, 0, [0xff3b5c, 0x3bb4ff][s < 0 ? 0 : 1], 1, 7);                                         // hair puffs
+    pop.sph(0.1, s * 0.22, 2.5, 0.32, 0xff8aa0, 0.8, 5);                                                                  // rosy cheeks
+    pop.box(0.1, 0.36, 0.1, s * 0.4, 1.95, 0, 0xff3b5c, 0, s * -0.5);                                                     // arms
+    pop.sph(0.12, s * 0.5, 1.78, 0, 0xffffff, 1, 6);                                                                      // gloves
   }
-  b.box(0.36, 0.06, 0.04, 0, 2.38, 0.36, 0xd6203a);                                                                    // grin
-  for (let i = 0; i < 5; i++) b.box(0.04, 0.04, 0.03, -0.12 + i * 0.06, 2.4, 0.37, 0xffffff);                          // teeth
-  b.cone(0.3, 0.55, 0, 3.2, 0, 0x3bb4ff, 7);                                                                           // party hat
-  for (let i = 0; i < 4; i++) b.tor(0.2 - i * 0.04, 0.025, 0, 3.0 + i * 0.12, 0, 0xffd23f, Math.PI / 2, 8);
-  b.sph(0.1, 0, 3.5, 0, 0xff3b5c, 1, 6);
-  return { body: b.build(true), legA: null, legB: null };
+  pop.box(0.36, 0.06, 0.04, 0, 2.38, 0.36, 0xd6203a);                                                                    // grin
+  for (let i = 0; i < 5; i++) pop.box(0.04, 0.04, 0.03, -0.12 + i * 0.06, 2.4, 0.37, 0xffffff);                          // teeth
+  pop.cone(0.3, 0.55, 0, 3.2, 0, 0x3bb4ff, 7);                                                                           // party hat
+  for (let i = 0; i < 4; i++) pop.tor(0.2 - i * 0.04, 0.025, 0, 3.0 + i * 0.12, 0, 0xffd23f, Math.PI / 2, 8);
+  pop.sph(0.1, 0, 3.5, 0, 0xff3b5c, 1, 6);
+  const bm = b.build(true), pm = pop.build(true); if (pm) pm.name = 'pop';
+  return { body: bm, legA: null, legB: null, extra: pm };
 }
 
 /** Big shaggy snow beast: horns, claws, fur tufts, fangs. */
