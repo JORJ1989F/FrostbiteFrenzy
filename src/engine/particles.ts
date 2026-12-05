@@ -53,7 +53,7 @@ export class Particles {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.S * 3), 3));
-    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.34, sizeAttenuation: true, map: flakeTexture(), transparent: true, depthWrite: false, opacity: 0.92, alphaTest: 0.02 }));
+    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.46, sizeAttenuation: true, map: flakeTexture(), transparent: true, depthWrite: false, opacity: 0.92, alphaTest: 0.02 }));
     this.snow.frustumCulled = false;
     scene.add(this.snow);
   }
@@ -95,7 +95,7 @@ export class Particles {
     const wrap = (v: number, c: number, size: number) => c + ((((v - c + size / 2) % size) + size) % size) - size / 2;
     for (let i = 0; i < this.snowN; i++) {
       const bx = this.snowBase[i * 3] + Math.sin(t * 0.6 + i) * 0.8;
-      const by = this.snowBase[i * 3 + 1] - t * (1.6 + (i % 5) * 0.3);
+      const by = this.snowBase[i * 3 + 1] - t * (1.0 + (i % 5) * 0.2);
       const bz = this.snowBase[i * 3 + 2];
       sp.setXYZ(i, wrap(bx, cam.x, 60), wrap(by, cam.y + 8, 30), wrap(bz, cam.z, 60));
     }

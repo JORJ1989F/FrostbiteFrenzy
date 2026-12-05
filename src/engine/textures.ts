@@ -116,7 +116,7 @@ export function tex(name: string): THREE.CanvasTexture {
   g.setTransform(1, 0, 0, 1, 0, 0);
   // fine grain so surfaces read as material instead of flat color
   const img = g.getImageData(0, 0, N, N), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  for (let i = 0; i < d.length; i += 4) { const px = (i >> 2) % N, py = Math.floor((i >> 2) / N); const wv = (((px >> 1) + (py >> 1)) & 1 ? 5 : -5) + (((px * 7 + py * 3) % 9) < 1 ? -6 : 0); const n = (r() - 0.5) * 16 + wv; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
   g.putImageData(img, 0, 0);
   t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

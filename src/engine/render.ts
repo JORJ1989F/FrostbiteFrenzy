@@ -63,13 +63,15 @@ export class Renderer {
             }
             c = aces(c * 0.8);
             float g = dot(c, vec3(0.299, 0.587, 0.114));
-            c = mix(vec3(g), c, 1.14);                       // saturation
+            c = mix(vec3(g), c, 1.06);                       // saturation
             c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);       // contrast
-            c *= vec3(1.02, 1.0, 0.97) * mix(vec3(0.95, 1.0, 1.08), vec3(1.0), smoothstep(0.0, 0.5, g)); // warm highlights, cool shadows
+            c *= vec3(1.07, 1.0, 0.93) * mix(vec3(1.04, 0.97, 1.06), vec3(1.0), smoothstep(0.0, 0.5, g)); // warm highlights, plum shadows
+            c = c * 0.94 + vec3(0.035, 0.022, 0.03);      // lifted, soft blacks
             c = pow(c, vec3(1.0 / 2.2));
             vec2 q = vUv - 0.5;
-            c *= 1.0 - dot(q, q) * 0.85;                      // vignette
-            c += (hash(vUv * uRes + fract(uTime)) - 0.5) / 160.0; // film grain / anti banding
+            c *= mix(vec3(1.0), vec3(1.0, 0.92, 0.86), dot(q, q) * 1.6) * (1.0 - dot(q, q) * 0.7); // warm vignette
+            float paper = hash(floor(vUv * uRes * 0.5)) - 0.5;      // fixed paper fibre
+            c += paper / 45.0 + (hash(vUv * uRes + fract(uTime)) - 0.5) / 200.0; // film grain / anti banding
           } else {
             c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
             float d = bayer(vUv * uRes) * uDither / uLevels;

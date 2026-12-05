@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World } from '../game/world';
-import { mat, glow } from '../engine/materials';
+import { mat, glow, flat } from '../engine/materials';
 import { tree, cane, present, house, lamp, sprite, lightString, backdrop, snowman, mound, ground } from '../game/decor';
 import { IS_TOUCH as T } from '../engine/touch';
 
@@ -34,6 +34,22 @@ export function buildHub(w: World, st: HubStatus) {
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 0.8, 8), mat('candy')); base.position.set(0, 0.4, 5); w.scene.add(base);
   const orn = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), glow(0xffd23f)); orn.position.set(0, 2.4, 5); w.scene.add(orn); w.spinner(orn, 'y', 1.6);
   tree(w.scene, -30, 0, -26, 3.2); tree(w.scene, 30, 0, -26, 3.2);
+  // cozy hearth with stockings that fill as you clear levels
+  {
+    const hx = -15, hz = 4.5;
+    const stone = mat('brick'); const hb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 1.2), stone); hb.position.set(hx, 1.3, hz); hb.rotation.y = 0.5; w.scene.add(hb);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), glow(0xff8a2a)); hole.position.set(hx + 0.3, 0.9, hz + 0.5); hole.rotation.y = 0.5; w.scene.add(hole);
+    for (let i = 0; i < 3; i++) { const fl = new THREE.Mesh(new THREE.ConeGeometry(0.28 - i * 0.04, 0.8 - i * 0.12, 6), glow(i ? 0xffd23f : 0xff6a1a)); fl.position.set(hx + 0.2 + (i - 1) * 0.25, 1.0, hz + 0.65); w.scene.add(fl); w.spinner(fl, 'y', 2 + i); }
+    w.emitter(hx + 0.3, 1.5, hz + 0.6, 0xffa040, 6);
+    const glowL = new THREE.PointLight(0xff9040, 14, 16, 1.6); glowL.position.set(hx + 1.5, 1.6, hz + 2); w.scene.add(glowL);
+    ['candy', 'chimney', 'factory'].forEach((id, i) => {
+      const done = st[id]?.done; const sx = hx - 1 + i * 1.0, sz = hz - 0.3 + i * 0.5;
+      const sock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.2), flat([0xd6203a, 0x1fae5a, 0x2a58c8][i])); sock.position.set(sx + 0.5, 2.2, sz + 0.7); sock.rotation.y = 0.5; w.scene.add(sock);
+      const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.26), flat(0xffffff)); cuff.position.set(sx + 0.5, 2.62, sz + 0.7); cuff.rotation.y = 0.5; w.scene.add(cuff);
+      if (done) { const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), glow(0xffd23f)); star.position.set(sx + 0.5, 2.85, sz + 0.7); w.scene.add(star); w.spinner(star, 'y', 2); }
+    });
+    const hs = sprite('HEARTH', '#ffd9a0', 4); hs.position.set(hx, 4, hz); w.scene.add(hs);
+  }
   // tutorial signs
   const s1 = sprite(T ? 'JUMP (tap twice = DOUBLE JUMP)' : 'SPACE: JUMP (x2 = DOUBLE JUMP)', '#ffffff', 7); s1.position.set(-6.5, 3.4, 9); w.scene.add(s1);
   const s2 = sprite(T ? 'SPIN  ROLL  AIR ROLL = POUND' : 'J: SPIN  K: ROLL  AIR ROLL: POUND', '#ffffff', 7); s2.position.set(6.5, 3.4, 9); w.scene.add(s2);

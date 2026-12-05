@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, flat, glow, gfx, patched } from '../engine/materials';
+import { mat, flat, glow, gfx, patched, sm } from '../engine/materials';
 import type { Input } from '../engine/input';
 import type { World } from './world';
 import type { Solid, V3 } from './types';
@@ -258,6 +258,7 @@ export class Player {
   }
 
   syncMesh(dt: number, t: number) {
+    t = sm(t);
     if (this.dead) return;
     const g = this.group;
     g.position.copy(this.pos);

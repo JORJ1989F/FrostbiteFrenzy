@@ -29,7 +29,14 @@ export class Builder {
   build(force = false): THREE.Mesh | null {
     if (!this.count || (!force && Q.detail < 0.3)) return null;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    // hand-made wobble: tiny deterministic offset per unique vertex position so seams stay closed
+    const p = this.pos.slice();
+    for (let i = 0; i < p.length; i += 3) {
+      const k = Math.round(p[i] * 40) * 73856093 ^ Math.round(p[i + 1] * 40) * 19349663 ^ Math.round(p[i + 2] * 40) * 83492791;
+      const h = (n: number) => (((Math.imul(k ^ n, 2654435761) >>> 0) % 1000) / 1000 - 0.5) * 0.014;
+      p[i] += h(1); p[i + 1] += h(2); p[i + 2] += h(3);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (!Builder.mat) Builder.mat = patched(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));

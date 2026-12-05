@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.3 - Cozy pass
+
+- Warm golden lighting, plum shadows, warm mist, lifted soft blacks, warm vignette and paper grain.
+- Felt/knit weave in all textures, matte (less shiny) materials, slight hand-made wobble in props.
+- Slower, larger snowflakes. Music-box melodies with sleigh bells, softer snow footsteps.
+- Plaza hearth with crackling fire and stockings that light up as you clear levels.
+- Optional STOP-MOTION setting (12 fps animation). Default graphics are now Medium.
+
 ## v2.2 - Pacing and variety
 
 - Signature mechanic per level: candy sticky syrup, chimney wind gusts, factory steam vents.

@@ -1,15 +1,15 @@
 /** Tiny WebAudio synth: SFX plus looping step-sequenced music. Everything is generated in code. */
-type Track = { bpm: number; wave: OscillatorType; bassWave: OscillatorType; lead: (number | null)[]; bass: (number | null)[]; root: number };
+type Track = { bpm: number; wave: OscillatorType; bassWave: OscillatorType; lead: (number | null)[]; bass: (number | null)[]; root: number; box?: boolean; bells?: boolean };
 
 // semitone offsets from C4; null = rest. Original melodies.
 const TRACKS: Record<string, Track> = {
   hub: {
-    bpm: 96, wave: 'triangle', bassWave: 'sine', root: 0,
+    bpm: 84, wave: 'sine', bassWave: 'sine', root: 0, box: true, bells: true,
     lead: [12, null, 16, null, 19, null, 16, null, 14, null, 17, null, 21, null, 17, null, 12, 16, 19, 24, 23, null, 19, null, 17, null, 14, null, 12, null, null, null],
     bass: [0, null, null, null, 0, null, null, null, -3, null, null, null, -3, null, null, null, -5, null, null, null, -5, null, null, null, -7, null, null, null, 0, null, null, null],
   },
   candy: {
-    bpm: 132, wave: 'square', bassWave: 'triangle', root: 2,
+    bpm: 120, wave: 'triangle', bassWave: 'sine', root: 2, box: true, bells: true,
     lead: [12, 14, 16, 12, 19, null, 16, null, 14, 16, 17, 14, 21, null, 17, null, 16, 17, 19, 16, 24, null, 19, null, 21, 19, 17, 16, 14, null, 12, null],
     bass: [0, null, 7, null, 0, null, 7, null, -3, null, 4, null, -3, null, 4, null, -5, null, 2, null, -5, null, 2, null, -7, null, 0, null, -7, null, 0, null],
   },
@@ -92,6 +92,18 @@ export class AudioEngine {
     }
     this.wind.gain.setTargetAtTime(on ? 0.35 : 0, this.ctx.currentTime, 0.3);
   }
+  private fireTimer: number | null = null;
+  /** Fireplace crackle for the plaza. */
+  fire(on: boolean) {
+    if (this.fireTimer !== null) { clearInterval(this.fireTimer); this.fireTimer = null; }
+    if (!on) return;
+    this.fireTimer = window.setInterval(() => {
+      if (!this.ctx || this.muted) return;
+      const t = this.ctx.currentTime;
+      if (Math.random() < 0.7) this.noise(t, 0.02 + Math.random() * 0.04, 0.05 + Math.random() * 0.08, 1800 + Math.random() * 2500);
+      if (Math.random() < 0.15) this.tone(120 + Math.random() * 60, t, 0.12, 'sine', 0.05, this.sfxGain);
+    }, 140);
+  }
   setMusic(on: boolean) { this.musicOn = on; this.applyVolume(); }
 
   private tone(freq: number, t: number, dur: number, type: OscillatorType, vol: number, dest: AudioNode, slideTo?: number) {
@@ -150,7 +162,7 @@ export class AudioEngine {
       case 'bossHurt': this.tone(300, t, 0.4, 'sawtooth', 0.4, o, 80); this.noise(t, 0.3, 0.5, 400); break;
       case 'menu': this.tone(660, t, 0.06, 'square', 0.18, o); break;
       case 'select': this.tone(880, t, 0.1, 'square', 0.22, o); break;
-      case 'step': this.noise(t, 0.05, 0.12, 2500); break;
+      case 'step': this.noise(t, 0.07, 0.1, 900); this.noise(t + 0.03, 0.05, 0.06, 2200); break; // soft snow crunch
       case 'thud': this.tone(110, t, 0.12, 'sine', 0.35, o, 60); this.noise(t, 0.08, 0.15, 400); break;
       case 'boing': this.tone(200, t, 0.35, 'sine', 0.5, o, 900); this.tone(400, t + 0.05, 0.3, 'triangle', 0.25, o, 1400); break;
       case 'crumble': this.noise(t, 0.5, 0.5, 200); this.tone(90, t, 0.4, 'sawtooth', 0.2, o, 40); break;
@@ -181,9 +193,13 @@ export class AudioEngine {
       const i = this.step % tr.lead.length;
       const f = (n: number) => 261.63 * Math.pow(2, (n + tr.root) / 12);
       const l = tr.lead[i], b = tr.bass[i % tr.bass.length];
-      if (l !== null) this.tone(f(l), this.nextTime, stepDur * 0.9, tr.wave, 0.35, this.musicGain);
+      if (l !== null) {
+        this.tone(f(l), this.nextTime, stepDur * (tr.box ? 1.8 : 0.9), tr.wave, 0.35, this.musicGain);
+        if (tr.box) this.tone(f(l) * 2, this.nextTime, stepDur * 0.9, 'sine', 0.12, this.musicGain); // music-box chime
+      }
+      if (tr.bells && this.step % 8 === 0) for (let k = 0; k < 3; k++) this.tone(3520 + k * 440, this.nextTime + k * 0.04, 0.18, 'sine', 0.05, this.musicGain); // sleigh bells
       if (b !== null) this.tone(f(b - 12), this.nextTime, stepDur * 1.6, tr.bassWave, 0.5, this.musicGain);
-      if (this.step % 4 === 2) this.tone(5000, this.nextTime, 0.03, 'square', 0.05, this.musicGain); // jingle tick
+      if (!tr.box && this.step % 4 === 2) this.tone(5000, this.nextTime, 0.03, 'square', 0.05, this.musicGain); // jingle tick
       this.nextTime += stepDur;
       this.step++;
     }

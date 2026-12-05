@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mat, flat, glow, boxGeo, patched, gfx } from '../engine/materials';
+import { mat, flat, glow, boxGeo, patched, gfx, sm } from '../engine/materials';
 import { cloneTex } from '../engine/textures';
 import { Particles } from '../engine/particles';
 import { Q } from '../engine/quality';
@@ -76,15 +76,15 @@ export class World {
 
   constructor(public ev: Events) {
     this.particles = new Particles(this.scene);
-    this.scene.add(new THREE.HemisphereLight(0xdbe8ff, 0x6a78a8, 1.35));
-    const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
+    this.scene.add(new THREE.HemisphereLight(0xffe9d2, 0x82608c, 1.35));
+    const sun = new THREE.DirectionalLight(0xffc98a, 2.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(Q.shadowSize, Q.shadowSize); sun.castShadow = Q.shadows;
     const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 150;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
     this.sun = sun;
     this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0x6a9aff, 0.9); rim.position.set(0.6, 0.5, -1); this.scene.add(rim);
+    const rim = new THREE.DirectionalLight(0xb48aff, 0.7); rim.position.set(0.6, 0.5, -1); this.scene.add(rim);
   }
 
   // ---------- setup helpers ----------
@@ -92,8 +92,9 @@ export class World {
     this.meta = m;
     this.baseSnow = m.snow ?? 400;
     this.particles.setSnow(Math.round(this.baseSnow * Q.snow));
-    this.scene.fog = new THREE.Fog(m.fog, m.fogNear * Q.fog, m.fogFar * Q.fog);
-    this.scene.background = new THREE.Color(m.fog);
+    const warmFog = new THREE.Color(m.fog).lerp(new THREE.Color(0xffd0b8), 0.12); // cozy dusk mist
+    this.scene.fog = new THREE.Fog(warmFog, m.fogNear * Q.fog * 0.9, m.fogFar * Q.fog * 0.92);
+    this.scene.background = warmFog.clone();
     this.checkpoint.copy(m.spawn);
     // sky dome with vertical gradient
     const g = new THREE.SphereGeometry(260, 12, 8);
@@ -596,7 +597,7 @@ export class World {
       const gh = this.groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 0.7);
       if (gh > -9000) e.pos.y += (gh - e.pos.y) * Math.min(1, dt * 18);
       const rig = e.mesh.getObjectByName('rig')!;
-      const chase = e.state === 'chase', w = e.t * (chase ? 14 : e.kind === 'nut' ? 5 : 8);
+      const chase = e.state === 'chase', w = sm(e.t) * (chase ? 14 : e.kind === 'nut' ? 5 : 8);
       const sn = Math.sin(w), as = Math.abs(sn);
       if (e.kind === 'wind') {
         rig.position.y = as * 0.05; rig.rotation.x = chase ? 0.25 : 0.05; rig.rotation.z = Math.sin(w * 0.5) * 0.05;

@@ -6,7 +6,10 @@ export const gfx = {
   uRes: { value: new THREE.Vector2(320, 240) },
   uWobble: { value: 0 },
   hd: true,
+  stopMotion: false,
 };
+/** Quantise animation time to 12 fps when stop-motion is on (claymation look). */
+export function sm(t: number): number { return gfx.stopMotion ? Math.floor(t * 12) / 12 : t; }
 const SHINY = new Set(['ice', 'candy', 'mint', 'metal', 'shard', 'baron', 'toy', 'gift', 'ginger']);
 
 function patch<T extends THREE.Material>(m: T): T {
@@ -34,7 +37,7 @@ export function mat(texName: string, color = 0xffffff): THREE.MeshLambertMateria
   let m = cache.get(key) as THREE.MeshLambertMaterial | undefined;
   if (!m) {
     m = patch(SHINY.has(texName)
-      ? (new THREE.MeshPhongMaterial({ map: tex(texName), color, flatShading: !gfx.hd, shininess: 60, specular: 0x6a7a99 }) as unknown as THREE.MeshLambertMaterial)
+      ? (new THREE.MeshPhongMaterial({ map: tex(texName), color, flatShading: !gfx.hd, shininess: 14, specular: 0x2a2420 }) as unknown as THREE.MeshLambertMaterial)
       : new THREE.MeshLambertMaterial({ map: tex(texName), color, flatShading: !gfx.hd }));
     cache.set(key, m);
   }
